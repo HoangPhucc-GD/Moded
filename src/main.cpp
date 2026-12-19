@@ -3,9 +3,8 @@
 
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
-#include <Geode/ui/SceneManager.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
@@ -223,18 +222,21 @@ public:
     }
 };
 
-class $modify(ModedMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
+// Keep one ModedButton alive and move it into every scene the game switches to
+class $modify(ModedDirector, CCDirector) {
+    void willSwitchToScene(CCScene* scene) {
+        CCDirector::willSwitchToScene(scene);
+        if (!scene) return;
 
-        static bool created = false;
-        if (!created) {
-            created = true;
-            if (auto button = ModedButton::create()) {
-                SceneManager::get()->keepAcrossScenes(button);
-            }
+        static ModedButton* button = nullptr;
+        if (!button) {
+            button = ModedButton::create();
+            if (!button) return;
+            button->retain();
         }
-        return true;
+
+        button->removeFromParent();
+        scene->addChild(button, 10000);
     }
 };
 

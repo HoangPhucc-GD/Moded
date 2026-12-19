@@ -1,5 +1,11 @@
 # Moded Changelog
 
+## v1.2.1
+
+- Fixed the build error (missing SceneManager header): the floating button is now moved into each new scene with a CCDirector hook
+- Added a Windows build to the GitHub Actions workflow (Android 32/64-bit + Windows)
+- Added the Moded logo (logo.png)
+
 ## v1.2.0
 
 - Added a floating round **>_** button that stays on screen in menus and in levels

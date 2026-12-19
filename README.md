@@ -1,11 +1,13 @@
 # Moded
 
+<p align="center"><img src="logo.png" width="160" alt="Moded logo"></p>
+
 All-in-one QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](https://geode-sdk.org).
 
 - Developer: **HoangPhuccGD**
 - GitHub: [Hoangphucc-GD](https://github.com/Hoangphucc-GD)
 - Discord: https://discord.gg/xppM27hKrt
-- Target: Geometry Dash 2.2091, Geode 6.1.0+
+- Target: Geometry Dash 2.2091, Geode 6.1.0+ (Windows, Android 32/64-bit)
 
 ## Features
 
@@ -41,7 +43,7 @@ Or just push to GitHub - the included workflow builds Windows, macOS, Android an
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.2.0 by HoangPhuccGD loaded
+Moded v1.2.1 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 
