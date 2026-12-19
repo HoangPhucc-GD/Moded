@@ -1,5 +1,12 @@
 # Moded Changelog
 
+## v1.3.1
+
+- Safer startup: the floating button is created when the first scene opens (like v1.2.1) and no longer touches the main menu scene
+- The avatar icon is applied once the main menu is ready, with a `>_` fallback if the icon texture is not loaded yet
+- The button is moved between scenes without cleanup (the same way Geode handles persistent nodes)
+- Added startup log lines for the floating button to make debugging easier
+
 ## v1.3.0
 
 - Redesigned the Moded panel with 6 tabs: **Hacks**, **Decorate**, **Safe**, **SpeedHack**, **Labels**, **Info**

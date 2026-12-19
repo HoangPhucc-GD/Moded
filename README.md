@@ -37,7 +37,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.3.0 by HoangPhuccGD loaded
+Moded v1.3.1 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

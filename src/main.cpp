@@ -284,30 +284,52 @@ public:
 // ---------------------------------------------------------------------
 class ModedButton : public CCNode {
 protected:
+    CCMenu* m_menu = nullptr;
+
     bool init() {
         if (!CCNode::init()) return false;
+        this->buildMenu();
+        return true;
+    }
+
+    // Uses the player's cube icon when its texture is loaded, otherwise a ">_" label.
+    CCNode* makeIcon() {
+        auto gm = GameManager::get();
+        int frame = gm->getPlayerFrame();
+        auto name = fmt::format("player_{:02}_001.png", frame);
+
+        if (CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str())) {
+            if (auto icon = SimplePlayer::create(frame)) {
+                icon->setColor(gm->colorForIdx(gm->getPlayerColor()));
+                icon->setSecondColor(gm->colorForIdx(gm->getPlayerColor2()));
+                if (gm->getPlayerGlow()) {
+                    icon->setGlowOutline(gm->colorForIdx(gm->getPlayerGlowColor()));
+                }
+                icon->setScale(0.8f);
+                return icon;
+            }
+        }
+
+        auto label = CCLabelBMFont::create(">_", "bigFont.fnt");
+        label->setScale(0.6f);
+        return label;
+    }
+
+    void buildMenu() {
+        if (m_menu) {
+            m_menu->removeFromParent();
+            m_menu = nullptr;
+        }
 
         auto win = CCDirector::get()->getWinSize();
-
-        // player's current cube icon with its colors
-        auto gm = GameManager::get();
-        auto icon = SimplePlayer::create(gm->getPlayerFrame());
-        icon->setColor(gm->colorForIdx(gm->getPlayerColor()));
-        icon->setSecondColor(gm->colorForIdx(gm->getPlayerColor2()));
-        if (gm->getPlayerGlow()) {
-            icon->setGlowOutline(gm->colorForIdx(gm->getPlayerGlowColor()));
-        }
-        icon->setScale(0.8f);
-
-        auto circle = CircleButtonSprite::create(icon, CircleBaseColor::Green, CircleBaseSize::Small);
+        auto circle = CircleButtonSprite::create(this->makeIcon(), CircleBaseColor::Green, CircleBaseSize::Small);
         auto item = CCMenuItemSpriteExtra::create(circle, this, menu_selector(ModedButton::onOpen));
         item->setPosition({30.f, win.height * 0.6f});
 
-        auto menu = CCMenu::create();
-        menu->setPosition({0.f, 0.f});
-        menu->addChild(item);
-        this->addChild(menu);
-        return true;
+        m_menu = CCMenu::create();
+        m_menu->setPosition({0.f, 0.f});
+        m_menu->addChild(item);
+        this->addChild(m_menu);
     }
 
     void onOpen(CCObject*) {
@@ -326,33 +348,39 @@ public:
         delete ret;
         return nullptr;
     }
+
+    // Called once the main menu is ready (icon textures are loaded by then)
+    void refreshIcon() {
+        this->buildMenu();
+        log::info("Moded: floating button icon refreshed");
+    }
 };
 
 static ModedButton* g_button = nullptr;
 
-// Create the button once the main menu exists (icons are loaded by then)
+// The main menu only tells the button to show your icon; it never touches the scene
 class $modify(ModedMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
-
-        if (!g_button) {
-            g_button = ModedButton::create();
-            if (g_button) {
-                g_button->retain();
-                this->addChild(g_button, 10000);
-            }
-        }
+        if (g_button) g_button->refreshIcon();
         return true;
     }
 };
 
-// Move the button into every scene the game switches to
+// Create the button on the first scene switch and move it into every new scene
 class $modify(ModedDirector, CCDirector) {
     void willSwitchToScene(CCScene* scene) {
         CCDirector::willSwitchToScene(scene);
-        if (!scene || !g_button) return;
+        if (!scene) return;
 
-        g_button->removeFromParent();
+        if (!g_button) {
+            g_button = ModedButton::create();
+            if (!g_button) return;
+            g_button->retain();
+            log::info("Moded: floating button created");
+        }
+
+        g_button->removeFromParentAndCleanup(false);
         scene->addChild(g_button, 10000);
     }
 };
