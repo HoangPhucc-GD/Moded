@@ -5,7 +5,6 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
-#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
@@ -280,56 +279,25 @@ public:
 };
 
 // ---------------------------------------------------------------------
-// Floating round button showing your in-game icon
+// Floating round button (same startup logic as v1.2.1)
 // ---------------------------------------------------------------------
 class ModedButton : public CCNode {
 protected:
-    CCMenu* m_menu = nullptr;
-
     bool init() {
         if (!CCNode::init()) return false;
-        this->buildMenu();
-        return true;
-    }
-
-    // Uses the player's cube icon when its texture is loaded, otherwise a ">_" label.
-    CCNode* makeIcon() {
-        auto gm = GameManager::get();
-        int frame = gm->getPlayerFrame();
-        auto name = fmt::format("player_{:02}_001.png", frame);
-
-        if (CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str())) {
-            if (auto icon = SimplePlayer::create(frame)) {
-                icon->setColor(gm->colorForIdx(gm->getPlayerColor()));
-                icon->setSecondColor(gm->colorForIdx(gm->getPlayerColor2()));
-                if (gm->getPlayerGlow()) {
-                    icon->setGlowOutline(gm->colorForIdx(gm->getPlayerGlowColor()));
-                }
-                icon->setScale(0.8f);
-                return icon;
-            }
-        }
-
-        auto label = CCLabelBMFont::create(">_", "bigFont.fnt");
-        label->setScale(0.6f);
-        return label;
-    }
-
-    void buildMenu() {
-        if (m_menu) {
-            m_menu->removeFromParent();
-            m_menu = nullptr;
-        }
 
         auto win = CCDirector::get()->getWinSize();
-        auto circle = CircleButtonSprite::create(this->makeIcon(), CircleBaseColor::Green, CircleBaseSize::Small);
+        auto label = CCLabelBMFont::create(">_", "bigFont.fnt");
+        label->setScale(0.6f);
+        auto circle = CircleButtonSprite::create(label, CircleBaseColor::Green, CircleBaseSize::Small);
         auto item = CCMenuItemSpriteExtra::create(circle, this, menu_selector(ModedButton::onOpen));
         item->setPosition({30.f, win.height * 0.6f});
 
-        m_menu = CCMenu::create();
-        m_menu->setPosition({0.f, 0.f});
-        m_menu->addChild(item);
-        this->addChild(m_menu);
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        menu->addChild(item);
+        this->addChild(menu);
+        return true;
     }
 
     void onOpen(CCObject*) {
@@ -348,40 +316,24 @@ public:
         delete ret;
         return nullptr;
     }
-
-    // Called once the main menu is ready (icon textures are loaded by then)
-    void refreshIcon() {
-        this->buildMenu();
-        log::info("Moded: floating button icon refreshed");
-    }
 };
 
-static ModedButton* g_button = nullptr;
-
-// The main menu only tells the button to show your icon; it never touches the scene
-class $modify(ModedMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        if (g_button) g_button->refreshIcon();
-        return true;
-    }
-};
-
-// Create the button on the first scene switch and move it into every new scene
+// Keep one ModedButton alive and move it into every scene the game switches to
 class $modify(ModedDirector, CCDirector) {
     void willSwitchToScene(CCScene* scene) {
         CCDirector::willSwitchToScene(scene);
         if (!scene) return;
 
-        if (!g_button) {
-            g_button = ModedButton::create();
-            if (!g_button) return;
-            g_button->retain();
+        static ModedButton* button = nullptr;
+        if (!button) {
+            button = ModedButton::create();
+            if (!button) return;
+            button->retain();
             log::info("Moded: floating button created");
         }
 
-        g_button->removeFromParentAndCleanup(false);
-        scene->addChild(g_button, 10000);
+        button->removeFromParent();
+        scene->addChild(button, 10000);
     }
 };
 

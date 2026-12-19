@@ -1,5 +1,11 @@
 # Moded Changelog
 
+## v1.3.2
+
+- Temporary test build to track down a green screen on startup (V1.3.0 and V1.3.1)
+- Removed the avatar icon and the main menu hook; the floating button is back to the v1.2.1 version with the `>_` icon
+- Everything else from v1.3.x is unchanged: the 6-tab panel and the FPS / CPS / Attempt labels
+
 ## v1.3.1
 
 - Safer startup: the floating button is created when the first scene opens (like v1.2.1) and no longer touches the main menu scene

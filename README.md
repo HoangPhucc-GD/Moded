@@ -11,7 +11,7 @@ QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](https://geod
 
 ## Moded panel
 
-Tap the round button with your in-game icon (left side of the screen) to open the panel.
+Tap the round `>_` button (left side of the screen) to open the panel.
 
 | Tab | Color | Content |
 |---|---|---|
@@ -37,7 +37,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.3.1 by HoangPhuccGD loaded
+Moded v1.3.2 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 
