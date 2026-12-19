@@ -1,0 +1,73 @@
+// Moded - QoL + mega-hack toolkit for Geometry Dash (Geode)
+// Developer: HoangPhuccGD | Discord: https://discord.gg/xppM27hKrt
+
+#include <Geode/Geode.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/CCScheduler.hpp>
+#include <Geode/modify/GameManager.hpp>
+#include <Geode/modify/GJGameLevel.hpp>
+
+using namespace geode::prelude;
+
+namespace moded {
+    inline bool on(char const* id) {
+        return Mod::get()->getSettingValue<bool>(id);
+    }
+
+    inline float speed() {
+        if (!on("speedhack")) return 1.f;
+        return static_cast<float>(Mod::get()->getSettingValue<double>("speed"));
+    }
+
+    inline bool cheating() {
+        return on("noclip") || speed() != 1.f;
+    }
+}
+
+$on_mod(Loaded) {
+    log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
+    log::info("Join the community: https://discord.gg/xppM27hKrt");
+}
+
+class $modify(ModedPlayLayer, PlayLayer) {
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        if (moded::on("noclip") && object != m_anticheatSpike) {
+            return;
+        }
+        PlayLayer::destroyPlayer(player, object);
+    }
+
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+        if (moded::on("hitboxes")) {
+            m_isDebugDrawEnabled = true;
+            this->updateDebugDraw();
+        }
+    }
+};
+
+class $modify(ModedScheduler, CCScheduler) {
+    void update(float dt) {
+        CCScheduler::update(dt * moded::speed());
+    }
+};
+
+class $modify(ModedGameManager, GameManager) {
+    bool isIconUnlocked(int id, IconType type) {
+        return moded::on("unlock-all") || GameManager::isIconUnlocked(id, type);
+    }
+
+    bool isColorUnlocked(int id, UnlockType type) {
+        return moded::on("unlock-all") || GameManager::isColorUnlocked(id, type);
+    }
+};
+
+class $modify(ModedLevel, GJGameLevel) {
+    void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChkValid) {
+        if (moded::on("safe-mode") && moded::cheating()) {
+            log::info("Moded Safe Mode: progress not saved ({}%)", percent);
+            return;
+        }
+        GJGameLevel::savePercentage(percent, isPracticeMode, clicks, attempts, isChkValid);
+    }
+};
