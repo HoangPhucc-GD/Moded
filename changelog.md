@@ -1,5 +1,12 @@
 # Moded Changelog
 
+## v1.1.0
+
+- Added a **Moded** button (top-right corner) to the main menu and the pause menu
+- The button opens the Moded panel with every toggle and the speed slider
+- Updated for Geode 6.1.0
+- Fixed the GitHub Actions workflow (Android 32/64-bit builds, nightly SDK)
+
 ## v1.0.0
 
 - Initial release

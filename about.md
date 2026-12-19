@@ -10,6 +10,7 @@ All-in-one **QoL + mega-hack toolkit** for Geometry Dash, made by **HoangPhuccGD
 - **Show Hitboxes** - draw player and object hitboxes in levels.
 
 ### Quality of Life
+- **Moded Panel Button** - a "Moded" button in the main menu and pause menu opens the panel with all toggles.
 - **Unlock All Icons & Colors** - every icon and color selectable in the garage.
 - **Safe Mode** (on by default) - progress is NOT saved while Noclip or Speedhack is on.
 

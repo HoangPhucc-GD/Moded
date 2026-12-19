@@ -5,7 +5,7 @@ All-in-one QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](h
 - Developer: **HoangPhuccGD**
 - GitHub: [Hoangphucc-GD](https://github.com/Hoangphucc-GD)
 - Discord: https://discord.gg/xppM27hKrt
-- Target: Geometry Dash 2.2091, Geode 6.0.0+
+- Target: Geometry Dash 2.2091, Geode 6.1.0+
 
 ## Features
 
@@ -15,6 +15,7 @@ All-in-one QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](h
 | Speedhack | Mega hack | Game speed multiplier (0.1x - 10x). |
 | Show Hitboxes | Mega hack | Draws player and object hitboxes during gameplay. |
 | Unlock All Icons & Colors | QoL | Every icon and color becomes selectable. |
+| Moded Panel Button | QoL | Button in the main menu and pause menu that opens the panel with all toggles. |
 | Safe Mode | QoL / Safety | Level progress is not saved while Noclip or Speedhack is active. On by default. |
 
 All options live in the mod settings and everything is off by default (except Safe Mode).
@@ -40,7 +41,7 @@ Or just push to GitHub - the included workflow builds Windows, macOS, Android an
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.0.0 by HoangPhuccGD loaded
+Moded v1.1.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 
