@@ -7,7 +7,44 @@ on:
       - "**"
 
 jobs:
+  prepare:
+    name: Unpack uploaded zip
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.unpack.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip if one was uploaded
+        id: unpack
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -gt 0 ]; then
+            for z in "${zips[@]}"; do
+              echo "Unpacking: $z"
+              rm -rf /tmp/unz && mkdir /tmp/unz
+              unzip -q "$z" -d /tmp/unz -x "*.github/*" "__MACOSX/*"
+              entries=(/tmp/unz/*)
+              src=/tmp/unz
+              if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then src="${entries[0]}"; fi
+              cp -a "$src"/. .
+              git rm -q -f "$z"
+            done
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Auto-unpack uploaded zip"
+            git push
+          else
+            echo "No zip found, building the repo as it is"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    name: ${{ matrix.config.name }}
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -18,10 +55,11 @@ jobs:
           - name: Android64
             os: ubuntu-latest
             target: Android64
-    name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
@@ -30,13 +68,47 @@ jobs:
           target: ${{ matrix.config.target }}
 
   package:
-    name: Package builds
+    name: Package and release
+    needs: [prepare, build]
     runs-on: ubuntu-latest
-    needs: ["build"]
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
       - uses: geode-sdk/build-geode-mod/combine@main
         id: build
+
       - uses: actions/upload-artifact@v4
         with:
           name: Build Output
           path: ${{ steps.build.outputs.build-output }}
+
+      - name: Prepare release files
+        if: github.ref == 'refs/heads/main'
+        id: prep
+        run: |
+          VERSION=$(jq -r .version mod.json)
+          NUM=${VERSION#v}
+          OUT="${{ steps.build.outputs.build-output }}"
+          mkdir -p dist
+          if [ -d "$OUT" ]; then cp "$OUT"/*.geode dist/; else cp $OUT dist/; fi
+          ls -l dist
+          (cd dist && zip "Moded V${NUM}.zip" *.geode)
+          awk -v v="## ${VERSION}" '$0==v{f=1;next} /^## /{f=0} f' changelog.md > notes.md
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "name=Moded V${NUM}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prep.outputs.version }}
+          target_commitish: ${{ needs.prepare.outputs.sha }}
+          name: ${{ steps.prep.outputs.name }}
+          body_path: notes.md
+          files: |
+            dist/*.geode
+            dist/*.zip
