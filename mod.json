@@ -1,0 +1,59 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"version": "v1.0.0",
+	"id": "hoangphuccgd.moded",
+	"name": "Moded",
+	"developer": "HoangPhuccGD",
+	"description": "All-in-one QoL and mega-hack toolkit: Noclip, Speedhack, Show Hitboxes, Unlock All Icons and Safe Mode.",
+	"repository": "https://github.com/Hoangphucc-GD/Moded",
+	"links": {
+		"community": "https://discord.gg/xppM27hKrt"
+	},
+	"tags": ["gameplay", "utility", "enhancement", "cheat"],
+	"settings": {
+		"noclip": {
+			"type": "bool",
+			"default": false,
+			"name": "Noclip",
+			"description": "Survive hazards and collisions. Self-destruct (anti-cheat) objects can still kill you."
+		},
+		"speedhack": {
+			"type": "bool",
+			"default": false,
+			"name": "Speedhack",
+			"description": "Enable the game speed multiplier below."
+		},
+		"speed": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.1,
+			"max": 10.0,
+			"name": "Speed Multiplier",
+			"description": "Game speed. 1.0 is normal speed."
+		},
+		"hitboxes": {
+			"type": "bool",
+			"default": false,
+			"name": "Show Hitboxes",
+			"description": "Draw hitboxes of the player and objects while playing a level."
+		},
+		"unlock-all": {
+			"type": "bool",
+			"default": false,
+			"name": "Unlock All Icons & Colors",
+			"description": "Makes every icon and color selectable in the garage."
+		},
+		"safe-mode": {
+			"type": "bool",
+			"default": true,
+			"name": "Safe Mode",
+			"description": "Do not save level progress while Noclip or Speedhack is active."
+		}
+	}
+}
