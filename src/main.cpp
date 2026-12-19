@@ -29,8 +29,12 @@ $on_mod(Loaded) {
     log::info("Join the community: https://discord.gg/xppM27hKrt");
 }
 
+// ---------------------------------------------------------------------
+// Noclip + Show Hitboxes
+// ---------------------------------------------------------------------
 class $modify(ModedPlayLayer, PlayLayer) {
     void destroyPlayer(PlayerObject* player, GameObject* object) {
+        // Keep the anti-cheat spike deadly so the level's self-destruct still works.
         if (moded::on("noclip") && object != m_anticheatSpike) {
             return;
         }
@@ -46,12 +50,18 @@ class $modify(ModedPlayLayer, PlayLayer) {
     }
 };
 
+// ---------------------------------------------------------------------
+// Speedhack
+// ---------------------------------------------------------------------
 class $modify(ModedScheduler, CCScheduler) {
     void update(float dt) {
         CCScheduler::update(dt * moded::speed());
     }
 };
 
+// ---------------------------------------------------------------------
+// Unlock All Icons & Colors
+// ---------------------------------------------------------------------
 class $modify(ModedGameManager, GameManager) {
     bool isIconUnlocked(int id, IconType type) {
         return moded::on("unlock-all") || GameManager::isIconUnlocked(id, type);
@@ -62,6 +72,9 @@ class $modify(ModedGameManager, GameManager) {
     }
 };
 
+// ---------------------------------------------------------------------
+// Safe Mode: never save progress while cheating
+// ---------------------------------------------------------------------
 class $modify(ModedLevel, GJGameLevel) {
     void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChkValid) {
         if (moded::on("safe-mode") && moded::cheating()) {
