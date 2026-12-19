@@ -1,5 +1,14 @@
 # Moded Changelog
 
+## v1.2.0
+
+- Added a floating round **>_** button that stays on screen in menus and in levels
+- Added the **Moded panel**: tabs on the left (Level, Speed, Icons, Info) and checkboxes on the right
+- Speed tab: speedhack toggle, - / + buttons (0.1 step) and presets (0.5x, 1x, 2x, 5x)
+- Info tab: version, developer and a Discord button
+- Removed the old top-right "Moded" button and the pause menu button (replaced by the floating button)
+- Panel toggles use the same settings as the Geode mod settings, so both stay in sync
+
 ## v1.1.0
 
 - Added a **Moded** button (top-right corner) to the main menu and the pause menu
