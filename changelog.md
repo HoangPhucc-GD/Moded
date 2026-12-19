@@ -1,5 +1,15 @@
 # Moded Changelog
 
+## v1.3.0
+
+- Redesigned the Moded panel with 6 tabs: **Hacks**, **Decorate**, **Safe**, **SpeedHack**, **Labels**, **Info**
+- Hacks and SpeedHack (things that can get you banned) are colored red
+- Fixed tab buttons overflowing the panel and the speed preset buttons overlapping
+- The floating button now shows your in-game icon instead of the `>_` symbol
+- Added corner labels: **FPS**, **CPS** and **Attempt** counters (Labels tab)
+- Moved Safe Mode to the Hacks tab, Show Hitboxes to the Safe tab, Unlock All Icons & Colors to the Decorate tab
+- The floating button is created once the main menu is ready (icons are loaded by then)
+
 ## v1.2.1
 
 - Fixed the build error (missing SceneManager header): the floating button is now moved into each new scene with a CCDirector hook

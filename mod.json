@@ -6,16 +6,21 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.2.1",
+	"version": "v1.3.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "All-in-one QoL and mega-hack toolkit: Noclip, Speedhack, Show Hitboxes, Unlock All Icons and Safe Mode.",
+	"description": "QoL and mega-hack toolkit with a tabbed panel: Hacks, Decorate, Safe, SpeedHack, Labels and Info.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
 	},
-	"tags": ["gameplay", "utility", "enhancement", "cheat"],
+	"tags": [
+		"gameplay",
+		"utility",
+		"enhancement",
+		"cheat"
+	],
 	"settings": {
 		"noclip": {
 			"type": "bool",
@@ -54,6 +59,24 @@
 			"default": true,
 			"name": "Safe Mode",
 			"description": "Do not save level progress while Noclip or Speedhack is active."
+		},
+		"show-fps": {
+			"type": "bool",
+			"default": false,
+			"name": "FPS Label",
+			"description": "Show the FPS counter in the corner while playing."
+		},
+		"show-cps": {
+			"type": "bool",
+			"default": false,
+			"name": "CPS Label",
+			"description": "Show clicks per second in the corner while playing."
+		},
+		"show-attempt": {
+			"type": "bool",
+			"default": false,
+			"name": "Attempt Label",
+			"description": "Show the attempt counter in the corner while playing."
 		}
 	}
 }

@@ -1,20 +1,19 @@
 # Moded
 
-All-in-one **QoL + mega-hack toolkit** for Geometry Dash, made by **HoangPhuccGD**.
+QoL and mega-hack toolkit for Geometry Dash, made by **HoangPhuccGD**.
 
-## Features
+Tap the round button with your in-game icon to open the Moded panel.
 
-### Mega Hack
-- **Noclip** - survive hazards and collisions (self-destruct objects still kill you).
-- **Speedhack** - game speed multiplier from 0.1x to 10x.
-- **Show Hitboxes** - draw player and object hitboxes in levels.
+## Tabs
 
-### Quality of Life
-- **Moded Panel** - a floating round `>_` button opens a panel with tabs and checkboxes for every feature.
-- **Unlock All Icons & Colors** - every icon and color selectable in the garage.
-- **Safe Mode** (on by default) - progress is NOT saved while Noclip or Speedhack is on.
+- **Hacks** (red) - Safe Mode, Noclip. May get you banned.
+- **Decorate** - Unlock All Icons & Colors. Visual only.
+- **Safe** - Show Hitboxes. Harmless helpers.
+- **SpeedHack** (red) - speed multiplier with presets. May get you banned.
+- **Labels** - FPS, CPS and Attempt counters in the corner of the screen.
+- **Info** - version and community link.
 
-All features are toggled in the mod settings. Nothing is enabled by default.
+Safe Mode is on by default: level progress is not saved while Noclip or SpeedHack is active.
 
 ## Community
 Discord: https://discord.gg/xppM27hKrt
