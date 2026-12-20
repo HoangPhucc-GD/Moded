@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.9.0",
+	"version": "v2.0.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info. Noclip options, hitbox colors, rainbow icon, FPS bypass and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Noclip options, hitbox colors and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -351,6 +351,92 @@
 			"default": false,
 			"name": "Frame Counter Label",
 			"description": "Show how many frames the current attempt has lasted."
+		},
+		"trajectory": {
+			"type": "bool",
+			"default": false,
+			"name": "Show Trajectory (hack)",
+			"description": "Draw where the cube goes if you jump now. Approximate, cube only. Counts as a hack for Safe Mode."
+		},
+		"trajectory-length": {
+			"type": "int",
+			"default": 60,
+			"min": 20,
+			"max": 180,
+			"name": "Trajectory Length",
+			"description": "How many frames of the path are drawn."
+		},
+		"trajectory-fall": {
+			"type": "bool",
+			"default": true,
+			"name": "Show Fall Path",
+			"description": "While falling, also draw where the cube lands if you do not jump."
+		},
+		"layout-mode": {
+			"type": "bool",
+			"default": false,
+			"name": "Layout Mode (hack)",
+			"description": "Show only the gameplay blocks: decoration is hidden and blocks get flat colors. Restart the level after turning it off to get the original colors back."
+		},
+		"shadow-mode": {
+			"type": "bool",
+			"default": false,
+			"name": "Shadow Mode",
+			"description": "Turn the level black and white. Visual only. Restart the level after turning it off to get the original colors back."
+		},
+		"shadow-hide-deco": {
+			"type": "bool",
+			"default": true,
+			"name": "Shadow: Hide Decoration",
+			"description": "Shadow Mode also hides the decoration to simplify the level."
+		},
+		"bot-record": {
+			"type": "bool",
+			"default": false,
+			"name": "Bot: Record Macro (hack)",
+			"description": "Record your clicks. Turn it on, restart the level and play it without dying; a death starts a new recording."
+		},
+		"bot-replay": {
+			"type": "bool",
+			"default": false,
+			"name": "Bot: Replay Macro (hack)",
+			"description": "Play the recorded clicks back. Counts as a hack for Safe Mode. Works best at the same FPS as the recording."
+		},
+		"bot-clean": {
+			"type": "bool",
+			"default": false,
+			"name": "Bot: Clean Screen On Replay",
+			"description": "Hide the Moded labels and hitbox drawings while the macro is replaying (for showcase videos)."
+		},
+		"bot-autoload": {
+			"type": "bool",
+			"default": false,
+			"name": "Bot: Auto Load Macro",
+			"description": "When a level starts, load the macro saved for that level if there is one."
+		},
+		"show-bot": {
+			"type": "bool",
+			"default": false,
+			"name": "Bot Status Label",
+			"description": "Show what the bot is doing: recording, replaying or idle, and how many inputs it has."
+		},
+		"show-position": {
+			"type": "bool",
+			"default": false,
+			"name": "Position Label",
+			"description": "Show the X and Y position of the player."
+		},
+		"show-speed": {
+			"type": "bool",
+			"default": false,
+			"name": "Speed Label",
+			"description": "Show the current SpeedHack multiplier."
+		},
+		"show-mode": {
+			"type": "bool",
+			"default": false,
+			"name": "Game Mode Label",
+			"description": "Show the current game mode: cube, ship, ball, UFO, wave, robot or spider."
 		}
 	},
 	"resources": {

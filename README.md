@@ -16,16 +16,32 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Width, Trail Length, player / hazard / solid colors. Page 4: FPS Bypass, FPS limit and presets, Disable All Hacks |
+| Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail, Disable All Hacks. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Width, Trail Length, player / hazard / solid colors. Page 4 (Assist): Show Trajectory (+ length, fall path), Layout Mode. Page 5: FPS Bypass, FPS limit and presets |
 | Decorate | normal | Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Button Opacity, Button Size |
-| Safe | normal | Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay) |
+| Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2: Shadow Mode (black and white level), Hide Decoration |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio, Only Inside Levels |
-| Labels | normal | FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run, Level Name, Attempt Time, Total Deaths, Max CPS, Attempt Clicks, Date and Frame Counter. Tap *Edit* to change corner, size, opacity, color and font |
-| Info | normal | Version, developer, Discord link and Reset Label Styles |
+| Bot | red | Showcase bot: Record Macro, Replay Macro, Save / Load / Clear Macro; page 2: Clean Screen On Replay, Auto Load Macro |
+| Labels | normal | 21 labels: FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run, Level Name, Attempt Time, Total Deaths, Max CPS, Attempt Clicks, Date, Frame Counter, Bot status, Position, Speed, Game mode. Tap *Edit* to change corner, size, opacity, color and font |
+| Info | normal | Number of features, categories (tap one to jump to it), Changelog viewer, Discord link and Reset Labels |
 
 Red tabs contain features that may get you banned. Use them at your own risk.
-Safe Mode (on by default) does not save level progress or completions while Noclip, Show Hitboxes or SpeedHack is active.
+Safe Mode (on by default) does not save level progress or completions while Noclip, Show Hitboxes, Show Trajectory, SpeedHack or a Bot replay is active.
 Everything is off by default, and the same options are also available in the Geode mod settings.
+
+### Showcase bot
+
+1. Open the pause menu, go to the **Bot** tab and turn **Record Macro** on, then restart the level.
+2. Play the level. If you die, the recording starts again from the next attempt.
+3. After you finish, pause and tap **Save Macro** (one macro per level name).
+4. Turn **Replay Macro** on (Record switches off) and restart the level: the recorded clicks are played back. Use the same FPS as when you recorded (FPS Bypass can lock it).
+
+The bot counts game frames, so replays can drift on very long levels and do not support practice-mode checkpoints.
+
+### Level helpers
+
+- **Show Trajectory** (Hacks, page 4) draws where the cube goes if you jump now. It is an approximation: cube only, flat ground under the start point.
+- **Layout Mode** (Hacks, page 4) hides all decoration and shows flat colored blocks.
+- **Shadow Mode** (Safe, page 2) makes the level black and white. Restart the level after turning Layout or Shadow Mode off to get the original colors back.
 
 ## Install
 
@@ -38,7 +54,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.9.0 by HoangPhuccGD loaded
+Moded v2.0.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

@@ -1,5 +1,36 @@
 # Moded Changelog
 
+## v2.0.0
+
+A big update: a new **Bot** tab, three new level helpers and a tidier panel. The panel now has 7 tabs and every page has its own title.
+
+**Bot (new tab, red)**
+- **Showcase bot**: record your clicks while you play a level, then replay them (for showcase videos). Macros are saved per level name in the mod's save folder (`bot/`) with **Save Macro**, **Load Macro** and **Clear Macro**
+- **Record** and **Replay** switch each other off; turn Record on, restart the level and play it without dying (a death starts a new recording)
+- **Clean Screen On Replay** hides the Moded labels and hitbox drawings while a macro replays
+- **Auto Load Macro** loads the macro saved for a level when it starts
+- The first page shows how many inputs the current macro has; a **Bot status** label can show it in game
+- Replays need the same FPS as the recording and do not support practice-mode checkpoints. Safe Mode counts Replay as a hack, so a bot run is not saved or submitted
+
+**Hacks**
+- **Show Trajectory** (page 4): dotted path of where the cube goes if you jump now (cyan); in the air it shows where the cube falls (white). Red dot = hazard, orange = block, green = landing. Approximate and cube only. Counts as a hack for Safe Mode
+- **Layout Mode** (page 4): hides every decoration and turns the level into flat colored blocks (white blocks, red hazards, cyan orbs/pads/portals) on a dark background. Visual only
+- **Disable All Hacks** moved to page 1 and now also switches off Trajectory, Layout Mode and the Bot
+- FPS Bypass is now on page 5
+
+**Safe**
+- **Shadow Mode** (page 2): black and white level; **Shadow: Hide Decoration** also hides the decoration to simplify the level
+
+**Labels** (now 21, in 4 pages)
+- New labels: **Bot status**, **Position**, **Speed** and **Game mode**
+
+**Info**
+- The Info tab shows the number of features, one button per category with its feature count (tap to jump there), a **Changelog** viewer, **Discord** and **Reset Labels**
+
+**Other**
+- Smaller, evenly spaced tab buttons so all 7 tabs fit
+- Layout Mode and Shadow Mode change colors on the fly: restart the level after turning them off to get the original colors back
+
 ## v1.9.0
 
 More options in every tab. The Hacks tab now has 4 pages, each with its own title.

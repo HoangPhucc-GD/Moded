@@ -8,14 +8,15 @@ Tap the Moded logo button to open the Moded panel. It hides while you play and s
 
 Tabs with many options have pages: use the **<** and **>** buttons in the bottom corners.
 
-- **Hacks** (red) - Safe Mode, Noclip (per player, accuracy, Auto-Kill, flash), Show Hitboxes, Hitbox Trail, hitbox colors and thickness, FPS Bypass, Disable All Hacks. May get you banned.
+- **Hacks** (red) - Safe Mode, Noclip (per player, accuracy, Auto-Kill, flash), Show Hitboxes, Hitbox Trail, hitbox colors and thickness, Show Trajectory, Layout Mode, FPS Bypass, Disable All Hacks. May get you banned.
 - **Decorate** - Unlock All Icons & Colors, Rainbow Icon, No Death Effect, button opacity and size. Visual only.
-- **Safe** - Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time.
+- **Safe** - Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time, Shadow Mode (black and white level).
 - **SpeedHack** (red) - speed multiplier with presets, SpeedHack Audio, speed only inside levels. May get you banned.
-- **Labels** - 17 labels, including FPS, CPS, Noclip Accuracy, Attempt Time, Total Deaths, Max CPS, Date and Frame Counter. Choose the corner, size, opacity, color and font of each one.
-- **Info** - version, community link and Reset Label Styles.
+- **Bot** (red) - showcase bot: record your clicks, save one macro per level and replay it. May get you banned.
+- **Labels** - 21 labels, including FPS, CPS, Noclip Accuracy, Attempt Time, Total Deaths, Max CPS, Position, Speed and Game mode. Choose the corner, size, opacity, color and font of each one.
+- **Info** - number of features, categories, changelog and community link.
 
-Safe Mode is on by default: level progress and completions are not saved while Noclip, Show Hitboxes or SpeedHack is active.
+Safe Mode is on by default: level progress and completions are not saved while Noclip, Show Hitboxes, Show Trajectory, SpeedHack or a Bot replay is active.
 
 ## Community
 Discord: https://discord.gg/xppM27hKrt

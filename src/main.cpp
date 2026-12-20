@@ -11,15 +11,21 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <fmt/format.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <ctime>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
+#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace geode::prelude;
@@ -39,12 +45,13 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("hitboxes") || speed() != 1.f;
+        return on("noclip") || on("hitboxes") || on("trajectory") || on("bot-replay") || speed() != 1.f;
     }
 
     // Settings that "Disable All Hacks" switches off
     inline constexpr char const* HACK_IDS[] = {
-        "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "fps-bypass", "speedhack",
+        "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "trajectory", "layout-mode",
+        "bot-record", "bot-replay", "fps-bypass", "speedhack",
     };
 
     // --- click tracking for the CPS and Clicks labels ---
@@ -91,6 +98,124 @@ namespace moded {
         return start;
     }
 
+    // --- Showcase bot: records the clicks of one run and plays them back ---
+    struct BotInput {
+        int frame;  // frame of the attempt, counted by Moded
+        int flags;  // bit 0: pressed, bit 1: player 2, bits 2-3: button (1 jump, 2 left, 3 right)
+    };
+
+    inline std::vector<BotInput>& botMacro() {
+        static std::vector<BotInput> data;
+        return data;
+    }
+
+    inline int& botFrame() {
+        static int frame = 0;
+        return frame;
+    }
+
+    inline size_t& botIndex() {
+        static size_t index = 0;
+        return index;
+    }
+
+    inline bool botReplaying() { return on("bot-replay"); }
+    inline bool botRecording() { return on("bot-record") && !on("bot-replay"); }
+
+    // called when an attempt starts: the frame counter starts again, a new recording replaces the old one
+    inline void botRestart() {
+        botFrame() = 0;
+        botIndex() = 0;
+        if (botRecording()) botMacro().clear();
+    }
+
+    inline void botRecord(bool pressed, bool player2, int button) {
+        botMacro().push_back({botFrame(), (pressed ? 1 : 0) | (player2 ? 2 : 0) | ((button & 3) << 2)});
+    }
+
+    // before every game frame: press / release what was recorded for this frame
+    inline void botInject(PlayLayer* layer) {
+        auto& macro = botMacro();
+        auto& index = botIndex();
+        while (index < macro.size() && macro[index].frame <= botFrame()) {
+            auto const input = macro[index++];
+            PlayerObject* player = (input.flags & 2) ? layer->m_player2 : layer->m_player1;
+            if (!player) continue;
+            auto button = static_cast<PlayerButton>((input.flags >> 2) & 3);
+            if (input.flags & 1) player->pushButton(button);
+            else player->releaseButton(button);
+        }
+    }
+
+    inline std::string botStatus() {
+        auto const& macro = botMacro();
+        if (botReplaying()) {
+            int percent = macro.empty() ? 0 : static_cast<int>(100.0 * static_cast<double>(botIndex()) / static_cast<double>(macro.size()));
+            return fmt::format("Bot: replay {}% ({} inputs)", percent, macro.size());
+        }
+        if (botRecording()) return fmt::format("Bot: recording ({} inputs)", macro.size());
+        return fmt::format("Bot: idle ({} inputs)", macro.size());
+    }
+
+    // one macro file per level name, in the mod's save folder
+    inline std::filesystem::path botPath() {
+        std::string name;
+        auto layer = PlayLayer::get();
+        if (layer && layer->m_level) name = std::string(layer->m_level->m_levelName);
+        std::string key;
+        for (char c : name) key += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
+        if (key.empty()) key = "level";
+        return Mod::get()->getSaveDir() / "bot" / (key + ".bot");
+    }
+
+    inline bool botSave(std::string& message) {
+        if (!PlayLayer::get()) {
+            message = "Open the panel from a level's pause menu";
+            return false;
+        }
+        if (botMacro().empty()) {
+            message = "Nothing recorded yet";
+            return false;
+        }
+        auto path = botPath();
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+        std::ofstream out(path);
+        if (!out) {
+            message = "Could not save the macro";
+            return false;
+        }
+        out << "MODEDBOT 1\n";
+        for (auto const& input : botMacro()) out << input.frame << ' ' << input.flags << '\n';
+        message = fmt::format("Saved {} inputs", botMacro().size());
+        return true;
+    }
+
+    inline bool botLoad(std::string& message) {
+        if (!PlayLayer::get()) {
+            message = "Open the panel from a level's pause menu";
+            return false;
+        }
+        std::ifstream in(botPath());
+        if (!in) {
+            message = "No saved macro for this level";
+            return false;
+        }
+        std::string header;
+        std::getline(in, header);
+        if (header.rfind("MODEDBOT", 0) != 0) {
+            message = "This file is not a Moded macro";
+            return false;
+        }
+        std::vector<BotInput> data;
+        int frame = 0, flags = 0;
+        while (in >> frame >> flags) data.push_back({frame, flags});
+        botMacro() = std::move(data);
+        botIndex() = 0;
+        message = fmt::format("Loaded {} inputs", botMacro().size());
+        return true;
+    }
+
     // --- colors ---
     inline ccColor3B hsv(float h, float s = 1.f, float v = 1.f) {
         h = std::fmod(h, 360.f);
@@ -107,6 +232,23 @@ namespace moded {
         else                { r = c; b = x; }
         auto to8 = [](float value) { return static_cast<GLubyte>(std::clamp(value * 255.f, 0.f, 255.f)); };
         return ccc3(to8(r + m), to8(g + m), to8(b + m));
+    }
+
+    // --- Shadow Mode / Layout Mode helpers ---
+    inline ccColor3B grayOf(ccColor3B const& c) {
+        auto g = static_cast<GLubyte>(std::clamp(0.299f * c.r + 0.587f * c.g + 0.114f * c.b, 0.f, 255.f));
+        return ccc3(g, g, g);
+    }
+
+    // Paints a sprite and its children: with a fixed color, or (fixed == nullptr) in grey
+    inline void tintTree(CCNode* node, ccColor3B const* fixed, int depth) {
+        if (!node || depth < 0) return;
+        if (auto sprite = typeinfo_cast<CCSprite*>(node)) {
+            sprite->setColor(fixed ? *fixed : grayOf(sprite->getColor()));
+        }
+        auto children = node->getChildren();
+        if (!children || depth == 0) return;
+        for (auto child : CCArrayExt<CCNode*>(children)) tintTree(child, fixed, depth - 1);
     }
 
     // --- FPS Bypass: set the frame interval, restore the original one when it is turned off ---
@@ -151,25 +293,28 @@ namespace moded {
     }
 
     // --- corner labels and how they look ---
-    inline constexpr int LABEL_COUNT = 17;
+    inline constexpr int LABEL_COUNT = 21;
     inline constexpr char const* LABEL_IDS[LABEL_COUNT] = {
         "fps", "cps", "attempt", "percent", "clock", "accuracy", "deaths", "clicks", "session", "best", "level",
-        "runtime", "totaldeaths", "maxcps", "jumps", "date", "frames",
+        "runtime", "totaldeaths", "maxcps", "jumps", "date", "frames", "bot", "position", "speed", "mode",
     };
     inline constexpr char const* LABEL_NAMES[LABEL_COUNT] = {
         "FPS counter", "CPS counter", "Attempt counter", "Percentage", "Clock",
         "Noclip accuracy", "Noclip deaths", "Total clicks", "Session time", "Best run", "Level name",
         "Attempt time", "Total deaths", "Max CPS", "Attempt clicks", "Date", "Frame counter",
+        "Bot status", "Position", "Speed", "Game mode",
     };
     inline constexpr char const* LABEL_SETTINGS[LABEL_COUNT] = {
         "show-fps", "show-cps", "show-attempt", "show-percent", "show-clock",
         "show-accuracy", "show-deaths", "show-clicks", "show-session", "show-best", "show-level",
         "show-runtime", "show-totaldeaths", "show-maxcps", "show-jumps", "show-date", "show-frames",
+        "show-bot", "show-position", "show-speed", "show-mode",
     };
     inline constexpr char const* LABEL_SAMPLES[LABEL_COUNT] = {
         "FPS: 60", "CPS: 8", "Attempt: 12", "98.45%", "12:34",
         "Accuracy: 99.20%", "Deaths: 3", "Clicks: 142", "Time: 05:32", "Best: 87.5%", "Level Name",
         "Run: 12.34s", "Total Deaths: 27", "Max CPS: 14", "Jumps: 31", "2026-12-20", "Frame: 1234",
+        "Bot: recording (24 inputs)", "X: 1234.5  Y: 105.0", "Speed: 1.00x", "Mode: Cube",
     };
     inline constexpr int LABELS_PER_PAGE = 6;
     inline constexpr char const* CORNER_NAMES[4] = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
@@ -254,7 +399,7 @@ namespace moded {
     // BEGIN-UI-DATA (plain C++ only, no Geode types)
     // --- panel pages: every tab is a list of pages, every page a header + a list of rows ---
     enum class RowKind { Toggle, Stepper, Presets, Cycle, Action };
-    enum Act { ActNone = 0, ActDisableHacks = 1 };
+    enum Act { ActNone = 0, ActDisableHacks = 1, ActBotSave = 2, ActBotLoad = 3, ActBotClear = 4 };
 
     inline constexpr char const* HB_COLOR_NAMES[8] = {
         "Yellow", "Red", "Blue", "Cyan", "Green", "Pink", "Orange", "White",
@@ -353,9 +498,11 @@ namespace moded {
         std::vector<Page> pages;
     };
 
-    // Tabs 0-3 (Hacks, Decorate, Safe, SpeedHack). Labels (4) and Info (5) are built by hand.
+    // Tabs 0-4 (Hacks, Decorate, Safe, SpeedHack, Bot). Labels (5) and Info (6) are built by hand.
+    inline constexpr int DATA_TABS = 5;
+
     inline TabData const& tabData(int tab) {
-        static TabData const data[4] = {
+        static TabData const data[DATA_TABS] = {
             // 0 - Hacks (red)
             {
                 "Safe Mode: no progress is saved while hacks are on",
@@ -369,6 +516,7 @@ namespace moded {
                             mkToggle("noclip", "Noclip", true),
                             mkToggle("hitboxes", "Show Hitboxes", true),
                             mkToggle("hitbox-trail", "Hitbox Trail", true),
+                            mkAction(ActDisableHacks, "Disable All Hacks", true),
                         },
                     },
                     {
@@ -393,12 +541,20 @@ namespace moded {
                         },
                     },
                     {
+                        "Assist - may get you banned",
+                        {
+                            mkToggle("trajectory", "Show Trajectory", true),
+                            mkStepper("trajectory-length", "Path length", 10.0, 20.0, 180.0, 0, "f", true, true),
+                            mkToggle("trajectory-fall", "Show Fall Path", true),
+                            mkToggle("layout-mode", "Layout Mode", true),
+                        },
+                    },
+                    {
                         "FPS Bypass - may get you banned",
                         {
                             mkToggle("fps-bypass", "FPS Bypass", true),
                             mkStepper("fps-value", "FPS limit", 10.0, 30.0, 1000.0, 0, "", true, true),
                             mkPresets("fps-value", {60.0, 120.0, 144.0, 240.0, 360.0, 480.0}, 30.0, 1000.0, "", true),
-                            mkAction(ActDisableHacks, "Disable All Hacks", true),
                         },
                     },
                 },
@@ -437,6 +593,13 @@ namespace moded {
                             mkStepper("respawn-time", "Respawn delay", 0.05, 0.0, 2.0, 2, "s"),
                         },
                     },
+                    {
+                        "Shadow Mode - visual only",
+                        {
+                            mkToggle("shadow-mode", "Shadow Mode (black & white)"),
+                            mkToggle("shadow-hide-deco", "Shadow: Hide Decoration"),
+                        },
+                    },
                 },
             },
             // 3 - SpeedHack (red)
@@ -456,8 +619,139 @@ namespace moded {
                     },
                 },
             },
+            // 4 - Bot (red)
+            {
+                "Turn Record on, restart the level, then play it",
+                true,
+                {
+                    {
+                        "Showcase Bot - may get you banned",
+                        {
+                            mkToggle("bot-record", "Record Macro", true),
+                            mkToggle("bot-replay", "Replay Macro", true),
+                            mkAction(ActBotSave, "Save Macro"),
+                            mkAction(ActBotLoad, "Load Macro"),
+                            mkAction(ActBotClear, "Clear Macro", true),
+                        },
+                    },
+                    {
+                        "Showcase options",
+                        {
+                            mkToggle("bot-clean", "Clean Screen On Replay"),
+                            mkToggle("bot-autoload", "Auto Load Macro"),
+                        },
+                    },
+                },
+            },
         };
         return data[tab];
+    }
+
+    // number of options in a tab (a presets row shares its setting with a stepper, so it does not count)
+    inline int featureCount(int tab) {
+        int n = 0;
+        for (auto const& page : tabData(tab).pages) {
+            for (auto const& row : page.rows) {
+                if (row.kind != RowKind::Presets) ++n;
+            }
+        }
+        return n;
+    }
+
+    // --- changelog shown in the Info tab (short lines; the full text is in changelog.md) ---
+    struct ChangeEntry {
+        char const* version;
+        std::vector<char const*> lines;
+    };
+
+    inline std::vector<ChangeEntry> const& changelog() {
+        static std::vector<ChangeEntry> const data = {
+            {"v2.0.0", {
+                "New Bot tab: record and replay macros for showcases",
+                "Save, load and clear one macro per level",
+                "Show Trajectory: predicts the cube's jump path",
+                "Layout Mode: only gameplay blocks, no decoration",
+                "Shadow Mode: black and white level, no decoration",
+                "New labels: Bot status, Position, Speed, Game mode",
+                "Info shows feature counts, categories, changelog",
+                "Tidier panel: 7 tabs, a title on every page",
+                "Safe Mode also counts Trajectory and Bot Replay",
+            }},
+            {"v1.9.0", {
+                "Noclip Player 1 / 2 and Noclip Flash",
+                "Hitbox options: fill, width, trail, colors",
+                "Safe Mode Warning and a completion message",
+                "SpeedHack: only inside levels",
+                "Button opacity and size, Reset Label Styles",
+                "6 new labels (17 total)",
+            }},
+            {"v1.8.0", {
+                "Noclip accuracy and deaths, Noclip Auto-Kill",
+                "Disable All Hacks; Safe Mode blocks completions",
+                "SpeedHack Audio, FPS Bypass with presets",
+                "Rainbow Icon, No Death Effect",
+                "Auto Practice Mode, Custom Respawn Time",
+                "6 new labels, pages in the panel",
+            }},
+            {"v1.7.0", {
+                "New neon M logo for the floating button",
+                "Removed No Spikes (Noclip does it better)",
+                "Much clearer hitboxes and hitbox trail",
+            }},
+            {"v1.6.0", {
+                "Show Hitboxes rewritten: drawn by Moded itself",
+                "Hitbox Trail, Confirm Restart, Confirm Exit",
+                "Percentage and Clock labels, label fonts",
+                "Live preview in the label editor",
+            }},
+            {"v1.5.0", {
+                "Button hidden while you play, shown when paused",
+                "Label editor: corner, size, opacity and color",
+            }},
+            {"v1.4.0", {
+                "Neon panel look: glowing frame and tabs",
+                "Show Hitboxes moved to the Hacks tab",
+            }},
+            {"v1.3.0", {
+                "6-tab panel: Hacks, Decorate, Safe, SpeedHack...",
+                "FPS, CPS and Attempt labels",
+            }},
+            {"v1.2.0", {
+                "Floating button and the first Moded panel",
+                "SpeedHack with presets, Info tab with Discord",
+            }},
+            {"v1.0.0", {
+                "First release: Noclip, SpeedHack, Safe Mode,",
+                "Show Hitboxes and Unlock All Icons & Colors",
+            }},
+        };
+        return data;
+    }
+
+    struct ChangePage {
+        std::string title;
+        std::vector<char const*> lines;
+    };
+
+    // the changelog cut into pages of at most 7 lines
+    inline std::vector<ChangePage> const& changelogPages() {
+        static std::vector<ChangePage> const pages = [] {
+            std::vector<ChangePage> out;
+            for (auto const& entry : changelog()) {
+                size_t total = (entry.lines.size() + 6) / 7;
+                for (size_t p = 0; p < total; ++p) {
+                    ChangePage page;
+                    page.title = entry.version;
+                    if (total > 1) page.title += " (" + std::to_string(p + 1) + "/" + std::to_string(total) + ")";
+                    for (size_t i = p * 7; i < entry.lines.size() && i < (p + 1) * 7; ++i) {
+                        page.lines.push_back(entry.lines[i]);
+                    }
+                    out.push_back(std::move(page));
+                }
+            }
+            return out;
+        }();
+        return pages;
     }
     // END-UI-DATA
 
@@ -497,11 +791,17 @@ protected:
         bool red;
     };
 
-    static constexpr TabInfo TABS[6] = {
+    // 0-4 are built from moded::tabData, 5 and 6 by hand
+    static constexpr int TAB_COUNT = 7;
+    static constexpr int TAB_LABELS = 5;
+    static constexpr int TAB_INFO = 6;
+
+    static constexpr TabInfo TABS[TAB_COUNT] = {
         {"Hacks", true},
         {"Decorate", false},
         {"Safe", false},
         {"SpeedHack", true},
+        {"Bot", true},
         {"Labels", false},
         {"Info", false},
     };
@@ -605,7 +905,7 @@ protected:
     void addTab(int i) {
         bool selected = (i == m_tab);
         bool red = TABS[i].red;
-        CCPoint offset = ccp(-155.f, 85.f - i * 35.f);
+        CCPoint offset = ccp(-155.f, 84.f - i * 30.f);
 
         char const* file = red
             ? (selected ? "moded-tab-pink-on.png" : "moded-tab-pink.png")
@@ -616,7 +916,7 @@ protected:
             // plain fallback
             ccColor3B edge = red ? ccc3(255, 70, 190) : edgeColor();
             ccColor3B fill = selected ? (red ? ccc3(150, 45, 210) : ccc3(20, 100, 200)) : ccc3(10, 18, 55);
-            this->addPill(TABS[i].name, CCSize(100.f, 28.f), edge, fill, i, menu_selector(ModedPopup::onTab), offset);
+            this->addPill(TABS[i].name, CCSize(92.f, 24.f), edge, fill, i, menu_selector(ModedPopup::onTab), offset);
             return;
         }
 
@@ -627,6 +927,7 @@ protected:
         label->limitLabelWidth(size.width - 28.f, 0.5f, 0.1f);
         label->setPosition({size.width / 2, size.height / 2});
         back->addChild(label);
+        back->setScale(0.8f);
 
         auto button = CCMenuItemSpriteExtra::create(back, this, menu_selector(ModedPopup::onTab));
         button->setTag(i);
@@ -666,8 +967,9 @@ protected:
     }
 
     int pageCount() const {
-        if (m_tab <= 3) return static_cast<int>(moded::tabData(m_tab).pages.size());
-        if (m_tab == 4 && m_sub < 0) return (moded::LABEL_COUNT + moded::LABELS_PER_PAGE - 1) / moded::LABELS_PER_PAGE;
+        if (m_tab < moded::DATA_TABS) return static_cast<int>(moded::tabData(m_tab).pages.size());
+        if (m_tab == TAB_LABELS && m_sub < 0) return (moded::LABEL_COUNT + moded::LABELS_PER_PAGE - 1) / moded::LABELS_PER_PAGE;
+        if (m_tab == TAB_INFO && m_sub == 0) return static_cast<int>(moded::changelogPages().size());
         return 1;
     }
 
@@ -739,6 +1041,11 @@ protected:
         for (size_t r = 0; r < rows.size() && r < 6; ++r) {
             this->addRow(rows[r], static_cast<int>(r));
         }
+        if (tab == 4 && m_page == 0) {
+            // Bot tab, first page: what is in the macro right now
+            auto status = moded::botStatus();
+            this->addLabel(status.c_str(), ccp(55.f, -62.f), 0.4f, false, cyan());
+        }
         this->addFooter(data.footer, data.red);
         this->addPager(pages);
     }
@@ -799,23 +1106,64 @@ protected:
     }
 
     // --- building -----------------------------------------------------
-    void build() {
-        for (int i = 0; i < 6; ++i) this->addTab(i);
+    // --- Info tab -----------------------------------------------------
+    void buildInfo() {
+        int total = moded::LABEL_COUNT;
+        for (int t = 0; t < moded::DATA_TABS; ++t) total += moded::featureCount(t);
 
-        if (m_tab <= 3) {
+        auto name = fmt::format("Moded {}", Mod::get()->getVersion().toVString());
+        this->addLabel(name.c_str(), ccp(55.f, 66.f), 0.8f, false, white(), 1);
+        this->addLabel("by HoangPhuccGD", ccp(55.f, 46.f), 0.45f, false);
+        auto summary = fmt::format("{} features in {} categories", total, TAB_INFO);
+        this->addLabel(summary.c_str(), ccp(55.f, 28.f), 0.42f, false, cyan());
+
+        // one button per category with its number of features; tap to jump there
+        for (int t = 0; t < TAB_INFO; ++t) {
+            int count = (t == TAB_LABELS) ? moded::LABEL_COUNT : moded::featureCount(t);
+            auto text = fmt::format("{}: {}", TABS[t].name, count);
+            float x = (t % 2 == 0) ? -15.f : 125.f;
+            float y = 6.f - (t / 2) * 22.f;
+            bool red = TABS[t].red;
+            this->addPill(text.c_str(), CCSize(128.f, 20.f), red ? ccc3(255, 70, 190) : edgeColor(), navyColor(),
+                          t, menu_selector(ModedPopup::onTab), ccp(x, y), red ? ccc3(255, 150, 230) : white());
+        }
+
+        this->addPill("Changelog", CCSize(92.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onChangelog), ccp(-43.f, -64.f));
+        this->addPill("Discord", CCSize(92.f, 20.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -64.f));
+        this->addPill("Reset Labels", CCSize(92.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onResetStyles), ccp(153.f, -64.f));
+        this->addFooter("Hacks may get you banned - use them at your own risk", true);
+    }
+
+    void buildChangelog() {
+        auto const& pages = moded::changelogPages();
+        m_page = std::clamp(m_page, 0, static_cast<int>(pages.size()) - 1);
+        auto const& page = pages[m_page];
+
+        this->addPill("< Back", CCSize(60.f, 22.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onChangelogBack), ccp(-52.f, 82.f));
+        auto title = fmt::format("Changelog - {}", page.title);
+        auto titleLabel = this->addLabel(title.c_str(), ccp(75.f, 82.f), 0.42f, false, cyan());
+        titleLabel->limitLabelWidth(130.f, 0.42f, 0.1f);
+
+        for (size_t i = 0; i < page.lines.size(); ++i) {
+            auto line = fmt::format("- {}", page.lines[i]);
+            auto label = this->addLabel(line.c_str(), ccp(-85.f, 54.f - static_cast<float>(i) * 20.f), 0.38f, true);
+            label->limitLabelWidth(285.f, 0.38f, 0.1f);
+        }
+        this->addFooter("The full history is in changelog.md");
+        this->addPager(static_cast<int>(pages.size()));
+    }
+
+    void build() {
+        for (int i = 0; i < TAB_COUNT; ++i) this->addTab(i);
+
+        if (m_tab < moded::DATA_TABS) {
             this->buildTab(m_tab);
-        } else if (m_tab == 4) {
+        } else if (m_tab == TAB_LABELS) {
             if (m_sub < 0) this->buildLabelList();
             else this->buildLabelEditor(m_sub);
         } else {
-            // Info
-            auto name = fmt::format("Moded {}", Mod::get()->getVersion().toVString());
-            this->addLabel(name.c_str(), ccp(55.f, 56.f), 0.8f, false, white(), 1);
-            this->addLabel("by HoangPhuccGD", ccp(55.f, 26.f), 0.5f, false);
-            this->addPill("Discord", CCSize(130.f, 28.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -8.f));
-            this->addLabel("discord.gg/xppM27hKrt", ccp(55.f, -34.f), 0.4f, false, cyan());
-            this->addPill("Reset Label Styles", CCSize(190.f, 24.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onResetStyles), ccp(55.f, -62.f));
-            this->addFooter("Hacks may get you banned - use them at your own risk", true);
+            if (m_sub == 0) this->buildChangelog();
+            else this->buildInfo();
         }
     }
 
@@ -848,12 +1196,26 @@ protected:
     void onToggle(CCObject* sender) {
         auto toggler = static_cast<CCMenuItemToggler*>(sender);
         // GD flips the toggler after the callback, so the new value is the opposite of the current state
-        Mod::get()->setSettingValue<bool>(toggler->getID(), !toggler->isToggled());
+        bool value = !toggler->isToggled();
+        std::string id = toggler->getID();
+        Mod::get()->setSettingValue<bool>(id, value);
+
+        // the bot either records or replays, never both
+        if (value && id == "bot-record") {
+            Mod::get()->setSettingValue<bool>("bot-replay", false);
+            this->rebuildNextFrame();
+        } else if (value && id == "bot-replay") {
+            Mod::get()->setSettingValue<bool>("bot-record", false);
+            if (moded::botMacro().empty()) {
+                Notification::create("Bot: no macro yet, record or load one first", NotificationIcon::Warning, 2.5f)->show();
+            }
+            this->rebuildNextFrame();
+        }
     }
 
     // the row of a stepper / presets button: tag = row * 10 + something
     moded::Row const* rowForTag(int tag) const {
-        if (m_tab > 3) return nullptr;
+        if (m_tab >= moded::DATA_TABS) return nullptr;
         auto const& pages = moded::tabData(m_tab).pages;
         if (m_page < 0 || m_page >= static_cast<int>(pages.size())) return nullptr;
         auto const& rows = pages[m_page].rows;
@@ -895,9 +1257,30 @@ protected:
 
     void onAction(CCObject* sender) {
         int action = static_cast<CCNode*>(sender)->getTag();
-        if (action == moded::ActDisableHacks) {
-            for (auto id : moded::HACK_IDS) Mod::get()->setSettingValue<bool>(id, false);
-            log::info("Moded: all hacks disabled");
+        std::string message;
+        switch (action) {
+            case moded::ActDisableHacks:
+                for (auto id : moded::HACK_IDS) Mod::get()->setSettingValue<bool>(id, false);
+                log::info("Moded: all hacks disabled");
+                Notification::create("All hacks disabled", NotificationIcon::Success, 1.5f)->show();
+                break;
+            case moded::ActBotSave: {
+                bool ok = moded::botSave(message);
+                Notification::create(message, ok ? NotificationIcon::Success : NotificationIcon::Error, 2.f)->show();
+                break;
+            }
+            case moded::ActBotLoad: {
+                bool ok = moded::botLoad(message);
+                Notification::create(message, ok ? NotificationIcon::Success : NotificationIcon::Error, 2.f)->show();
+                break;
+            }
+            case moded::ActBotClear:
+                moded::botMacro().clear();
+                moded::botIndex() = 0;
+                Notification::create("Macro cleared", NotificationIcon::Success, 1.5f)->show();
+                break;
+            default:
+                break;
         }
         this->rebuildNextFrame();
     }
@@ -929,6 +1312,18 @@ protected:
             default: break;
         }
         moded::saveStyle(i);
+        this->rebuildNextFrame();
+    }
+
+    void onChangelog(CCObject*) {
+        m_sub = 0;
+        m_page = 0;
+        this->rebuildNextFrame();
+    }
+
+    void onChangelogBack(CCObject*) {
+        m_sub = -1;
+        m_page = 0;
         this->rebuildNextFrame();
     }
 
@@ -1104,17 +1499,32 @@ class $modify(ModedPauseLayer, PauseLayer) {
 };
 
 // ---------------------------------------------------------------------
-// Click tracking (CPS / Clicks labels) and No Death Effect
+// Click tracking (CPS / Clicks labels), bot recording and No Death Effect
 // ---------------------------------------------------------------------
 class $modify(ModedPlayerObject, PlayerObject) {
     bool pushButton(PlayerButton button) {
-        if (button == PlayerButton::Jump) {
-            auto pl = PlayLayer::get();
-            if (pl && this == pl->m_player1) {
+        auto pl = PlayLayer::get();
+        if (pl) {
+            bool first = (this == pl->m_player1);
+            bool second = (this == pl->m_player2);
+            if (button == PlayerButton::Jump && first) {
                 moded::recordClick();
+            }
+            if (moded::botRecording() && (first || second)) {
+                moded::botRecord(true, second, static_cast<int>(button));
             }
         }
         return PlayerObject::pushButton(button);
+    }
+
+    bool releaseButton(PlayerButton button) {
+        if (moded::botRecording()) {
+            auto pl = PlayLayer::get();
+            if (pl && (this == pl->m_player1 || this == pl->m_player2)) {
+                moded::botRecord(false, this == pl->m_player2, static_cast<int>(button));
+            }
+        }
+        return PlayerObject::releaseButton(button);
     }
 
     void playDeathEffect() {
@@ -1124,6 +1534,19 @@ class $modify(ModedPlayerObject, PlayerObject) {
             return;
         }
         PlayerObject::playDeathEffect();
+    }
+};
+
+// ---------------------------------------------------------------------
+// Showcase bot: counts the game frames and plays the recorded clicks back before each one
+// ---------------------------------------------------------------------
+class $modify(ModedBaseGameLayer, GJBaseGameLayer) {
+    void update(float dt) {
+        auto layer = PlayLayer::get();
+        bool active = layer && static_cast<GJBaseGameLayer*>(layer) == this;
+        if (active && moded::botReplaying()) moded::botInject(layer);
+        GJBaseGameLayer::update(dt);
+        if (active) ++moded::botFrame();
     }
 };
 
@@ -1160,6 +1583,16 @@ class $modify(ModedPlayLayer, PlayLayer) {
         CCLayerColor* flash = nullptr;
         float flashAlpha = 0.f;
 
+        // Shadow Mode / Layout Mode
+        bool visualsActive = false;
+
+        // Show Trajectory (the player's speed is measured, so speed portals work)
+        CCDrawNode* trajNode = nullptr;
+        float trajLastX = 0.f;
+        float trajLastY = 0.f;
+        float trajVx = 5.193f;  // units per 1/60 s
+        float trajVy = 0.f;
+
         // respawn time / safe mode for completions
         bool respawnQueued = false;
         bool autoKilling = false;
@@ -1180,6 +1613,17 @@ class $modify(ModedPlayLayer, PlayLayer) {
         moded::attemptClicks() = 0;
         moded::maxCps() = 0;
         moded::clicks().clear();
+
+        // a new level starts with an empty macro (Auto Load Macro brings the saved one back)
+        moded::botMacro().clear();
+        moded::botFrame() = 0;
+        moded::botIndex() = 0;
+        if (moded::on("bot-autoload")) {
+            std::string message;
+            if (moded::botLoad(message)) {
+                Notification::create("Bot: " + message, NotificationIcon::Success, 2.f)->show();
+            }
+        }
 
         if (moded::on("auto-practice") && !m_isPracticeMode) {
             this->togglePracticeMode(true);
@@ -1211,6 +1655,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         f->flashAlpha = 0.f;
         f->respawnQueued = false;
         moded::attemptClicks() = 0;
+        moded::botRestart();
 
         // Safe Mode switched this run to "test mode": give the real value back for the next run
         if (f->forcedTest) {
@@ -1284,6 +1729,8 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedNoclip();
         this->updateModedFlash();
         this->updateModedHitboxes();
+        this->updateModedTrajectory(dt);
+        this->updateModedVisuals();
         this->updateModedRainbow();
         this->updateModedLabels();
     }
@@ -1360,8 +1807,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void updateModedHitboxes() {
         auto f = m_fields.self();
         bool dead = m_player1 && m_player1->m_isDead;
-        bool boxes = moded::on("hitboxes") || (moded::on("hitboxes-on-death") && dead);
-        bool trail = moded::on("hitbox-trail");
+        bool clean = moded::botReplaying() && moded::on("bot-clean");
+        bool boxes = !clean && (moded::on("hitboxes") || (moded::on("hitboxes-on-death") && dead));
+        bool trail = !clean && moded::on("hitbox-trail");
 
         if (!boxes && !trail) {
             if (f->hitboxNode) {
@@ -1451,6 +1899,167 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
     }
 
+    // --- Show Trajectory: where the cube goes if you jump now (and where it falls if you do not) ---
+    // Approximate: cube only, constants of a normal-size cube, flat ground under the start point.
+    void updateModedTrajectory(float dt) {
+        auto f = m_fields.self();
+        auto player = m_player1;
+
+        // measure the real speed of the player in units per 1/60 s
+        if (player && dt > 0.f) {
+            float px = player->getPositionX();
+            float py = player->getPositionY();
+            float dx = (px - f->trajLastX) / (dt * 60.f);
+            float dy = (py - f->trajLastY) / (dt * 60.f);
+            if (dx > 0.5f && dx < 30.f) f->trajVx = dx;
+            f->trajVy = (std::abs(dy) < 40.f) ? dy : 0.f;
+            f->trajLastX = px;
+            f->trajLastY = py;
+        }
+
+        if (!moded::on("trajectory") || !player || player->m_isDead || !m_objectLayer) {
+            if (f->trajNode) {
+                f->trajNode->clear();
+                f->trajNode->setVisible(false);
+            }
+            return;
+        }
+
+        if (!f->trajNode) {
+            f->trajNode = CCDrawNode::create();
+            m_objectLayer->addChild(f->trajNode, 999);
+            log::info("Moded: trajectory layer created");
+        }
+
+        auto node = f->trajNode;
+        node->clear();
+        node->setVisible(true);
+
+        // only the cube is predicted
+        if (player->m_isShip || player->m_isBall || player->m_isBird || player->m_isDart || player->m_isRobot || player->m_isSpider) {
+            return;
+        }
+
+        int frames = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("trajectory-length")), 20, 180);
+        float dir = player->m_isUpsideDown ? -1.f : 1.f;
+        float vx = f->trajVx;
+        bool grounded = std::abs(f->trajVy) < 0.05f;
+
+        CCRect body = player->getObjectRect();
+        float w = body.size.width;
+        float h = body.size.height;
+        CCPoint start = ccp(body.getMidX(), body.getMidY());
+
+        // hazards and solid blocks in the way
+        std::vector<CCRect> hazards;
+        std::vector<CCRect> solids;
+        float ahead = vx * static_cast<float>(frames) + 120.f;
+        if (m_objects) {
+            for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj) continue;
+                float x = obj->getPositionX();
+                if (x < start.x - 60.f || x > start.x + ahead) continue;
+                auto type = obj->m_objectType;
+                if (type == GameObjectType::Hazard) hazards.push_back(obj->getObjectRect());
+                else if (type == GameObjectType::Solid) solids.push_back(obj->getObjectRect());
+            }
+        }
+
+        // one dotted path: red dot = hazard, orange dot = block, green dot = landing
+        auto trace = [&](float vy, bool landOnStartHeight, ccColor4F color) {
+            CCPoint pos = start;
+            for (int i = 0; i < frames; ++i) {
+                vy -= 0.958199f * dir;
+                pos.x += vx;
+                pos.y += vy;
+
+                CCRect box(pos.x - w / 2.f, pos.y - h / 2.f, w, h);
+                for (auto const& r : hazards) {
+                    if (box.intersectsRect(r)) {
+                        node->drawDot(pos, 4.f, ccc4f(1.f, 0.15f, 0.15f, 1.f));
+                        return;
+                    }
+                }
+                // back at the height it started from: it lands (checked before the blocks under the start)
+                if (landOnStartHeight && i > 2 && (pos.y - start.y) * dir <= 0.f) {
+                    node->drawDot(pos, 3.f, ccc4f(0.3f, 1.f, 0.45f, 1.f));
+                    return;
+                }
+                for (auto const& r : solids) {
+                    if (box.intersectsRect(r)) {
+                        node->drawDot(pos, 3.f, ccc4f(1.f, 0.7f, 0.2f, 1.f));
+                        return;
+                    }
+                }
+                node->drawDot(pos, 1.4f, color);
+            }
+        };
+
+        if (grounded) {
+            trace(11.180032f * dir, true, ccc4f(0.2f, 0.9f, 1.f, 1.f));  // jump now
+        } else if (moded::on("trajectory-fall")) {
+            trace(f->trajVy, false, ccc4f(1.f, 1.f, 1.f, 0.6f));         // keep falling
+        }
+    }
+
+    // --- Shadow Mode (Safe) and Layout Mode (Hacks): both only change how the level looks ---
+    void updateModedVisuals() {
+        auto f = m_fields.self();
+        bool layout = moded::on("layout-mode");
+        bool shadow = moded::on("shadow-mode") && !layout;  // Layout Mode wins when both are on
+        bool hideDeco = layout || (shadow && moded::on("shadow-hide-deco"));
+
+        if (!layout && !shadow) {
+            if (f->visualsActive) {
+                f->visualsActive = false;
+                // give the decoration back (colors come back when the level restarts)
+                if (m_objects) {
+                    for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                        if (obj && obj->m_objectType == GameObjectType::Decoration) obj->setVisible(true);
+                    }
+                }
+            }
+            return;
+        }
+        f->visualsActive = true;
+
+        ccColor3B const solidColor = ccc3(255, 255, 255);
+        ccColor3B const hazardColor = ccc3(255, 90, 90);
+        ccColor3B const otherColor = ccc3(110, 215, 255);
+        ccColor3B const backdrop = ccc3(28, 38, 80);
+
+        float px = m_player1 ? m_player1->getPositionX() : 0.f;
+        float range = CCDirector::get()->getWinSize().width * 1.1f;
+        if (m_objects) {
+            for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj || std::abs(obj->getPositionX() - px) > range) continue;
+
+                auto type = obj->m_objectType;
+                if (type == GameObjectType::Decoration) {
+                    if (hideDeco) obj->setVisible(false);
+                    else moded::tintTree(obj, nullptr, 2);
+                    continue;
+                }
+
+                if (layout) {
+                    ccColor3B const* color = (type == GameObjectType::Solid) ? &solidColor
+                                           : (type == GameObjectType::Hazard) ? &hazardColor : &otherColor;
+                    moded::tintTree(obj, color, 2);
+                } else {
+                    moded::tintTree(obj, nullptr, 2);
+                }
+            }
+        }
+
+        // background and ground: everything except the object layer and the UI
+        if (auto children = this->getChildren()) {
+            for (auto child : CCArrayExt<CCNode*>(children)) {
+                if (!child || child == m_objectLayer || child == m_uiLayer) continue;
+                moded::tintTree(child, layout ? &backdrop : nullptr, 3);
+            }
+        }
+    }
+
     // --- Rainbow Icon: cycles the icon colors through the whole spectrum ---
     void updateModedRainbow() {
         if (!moded::on("rainbow-icon")) return;
@@ -1514,6 +2123,18 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 return lt ? fmt::format("{:04}-{:02}-{:02}", lt->tm_year + 1900, lt->tm_mon + 1, lt->tm_mday) : std::string("----");
             }
             case 16: return fmt::format("Frame: {}", f->frameCount);
+            case 17: return moded::botStatus();
+            case 18:
+                return m_player1 ? fmt::format("X: {:.1f}  Y: {:.1f}", m_player1->getPositionX(), m_player1->getPositionY())
+                                 : std::string("X: -  Y: -");
+            case 19: return fmt::format("Speed: {:.2f}x", moded::speed());
+            case 20: {
+                auto p = m_player1;
+                if (!p) return std::string("Mode: -");
+                char const* mode = p->m_isShip ? "Ship" : p->m_isBall ? "Ball" : p->m_isBird ? "UFO"
+                                 : p->m_isDart ? "Wave" : p->m_isRobot ? "Robot" : p->m_isSpider ? "Spider" : "Cube";
+                return fmt::format("Mode: {}", mode);
+            }
             default: return std::string();
         }
     }
@@ -1538,10 +2159,11 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
         auto win = CCDirector::get()->getWinSize();
         float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
+        bool clean = moded::botReplaying() && moded::on("bot-clean");  // Showcase: no Moded labels
 
         for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             auto label = f->labels[i];
-            bool show = moded::on(moded::LABEL_SETTINGS[i]);
+            bool show = !clean && moded::on(moded::LABEL_SETTINGS[i]);
             label->setVisible(show);
             if (!show) continue;
 
