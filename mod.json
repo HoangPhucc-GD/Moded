@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.8.0",
+	"version": "v1.9.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info. Noclip accuracy, rainbow icon, FPS bypass and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info. Noclip options, hitbox colors, rainbow icon, FPS bypass and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -223,6 +223,134 @@
 			"default": false,
 			"name": "Level Name Label",
 			"description": "Show the name of the level while playing."
+		},
+		"safe-warning": {
+			"type": "bool",
+			"default": false,
+			"name": "Safe Mode Warning",
+			"description": "At the start of a level, show a message if hacks are on (and whether Safe Mode is protecting you)."
+		},
+		"noclip-p1": {
+			"type": "bool",
+			"default": true,
+			"name": "Noclip Player 1 (hack)",
+			"description": "Noclip protects player 1."
+		},
+		"noclip-p2": {
+			"type": "bool",
+			"default": true,
+			"name": "Noclip Player 2 (hack)",
+			"description": "Noclip protects player 2 (dual mode)."
+		},
+		"noclip-flash": {
+			"type": "bool",
+			"default": false,
+			"name": "Noclip Flash (hack)",
+			"description": "Flash the screen red each time Noclip saves you."
+		},
+		"hitbox-fill": {
+			"type": "bool",
+			"default": true,
+			"name": "Hitbox Fill",
+			"description": "Fill the hitboxes with a light color. Turn off for outlines only."
+		},
+		"hitbox-width": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 3.0,
+			"name": "Hitbox Width",
+			"description": "Thickness of the hitbox outlines."
+		},
+		"hitbox-trail-length": {
+			"type": "int",
+			"default": 60,
+			"min": 10,
+			"max": 120,
+			"name": "Hitbox Trail Length",
+			"description": "How many frames the Hitbox Trail keeps."
+		},
+		"hitbox-player-color": {
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 7,
+			"name": "Hitbox Player Color",
+			"description": "0 Yellow, 1 Red, 2 Blue, 3 Cyan, 4 Green, 5 Pink, 6 Orange, 7 White."
+		},
+		"hitbox-hazard-color": {
+			"type": "int",
+			"default": 1,
+			"min": 0,
+			"max": 7,
+			"name": "Hitbox Hazard Color",
+			"description": "0 Yellow, 1 Red, 2 Blue, 3 Cyan, 4 Green, 5 Pink, 6 Orange, 7 White."
+		},
+		"hitbox-solid-color": {
+			"type": "int",
+			"default": 2,
+			"min": 0,
+			"max": 7,
+			"name": "Hitbox Solid Color",
+			"description": "0 Yellow, 1 Red, 2 Blue, 3 Cyan, 4 Green, 5 Pink, 6 Orange, 7 White."
+		},
+		"speed-level-only": {
+			"type": "bool",
+			"default": false,
+			"name": "SpeedHack Only Inside Levels",
+			"description": "Apply the speed multiplier only while playing a level, not in menus."
+		},
+		"button-opacity": {
+			"type": "float",
+			"default": 100.0,
+			"min": 20.0,
+			"max": 100.0,
+			"name": "Button Opacity",
+			"description": "Opacity (%) of the floating Moded button."
+		},
+		"button-size": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 1.5,
+			"name": "Button Size",
+			"description": "Size of the floating Moded button."
+		},
+		"show-runtime": {
+			"type": "bool",
+			"default": false,
+			"name": "Attempt Time Label",
+			"description": "Show how long the current attempt has lasted."
+		},
+		"show-totaldeaths": {
+			"type": "bool",
+			"default": false,
+			"name": "Total Deaths Label",
+			"description": "Show how many times you died in this level this session."
+		},
+		"show-maxcps": {
+			"type": "bool",
+			"default": false,
+			"name": "Max CPS Label",
+			"description": "Show your highest clicks per second in this level."
+		},
+		"show-jumps": {
+			"type": "bool",
+			"default": false,
+			"name": "Attempt Clicks Label",
+			"description": "Show how many times you clicked in this attempt."
+		},
+		"show-date": {
+			"type": "bool",
+			"default": false,
+			"name": "Date Label",
+			"description": "Show today's date while playing."
+		},
+		"show-frames": {
+			"type": "bool",
+			"default": false,
+			"name": "Frame Counter Label",
+			"description": "Show how many frames the current attempt has lasted."
 		}
 	},
 	"resources": {

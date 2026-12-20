@@ -16,12 +16,12 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Safe Mode, Noclip, Show Hitboxes, Hitbox Trail; page 2: Noclip Auto-Kill (+ accuracy limit), Disable All Hacks; page 3: FPS Bypass, FPS limit and presets |
-| Decorate | normal | Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect |
+| Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Width, Trail Length, player / hazard / solid colors. Page 4: FPS Bypass, FPS limit and presets, Disable All Hacks |
+| Decorate | normal | Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Button Opacity, Button Size |
 | Safe | normal | Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay) |
-| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio |
-| Labels | normal | FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run and Level Name. Tap *Edit* to change corner, size, opacity, color and font |
-| Info | normal | Version, developer and Discord link |
+| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio, Only Inside Levels |
+| Labels | normal | FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run, Level Name, Attempt Time, Total Deaths, Max CPS, Attempt Clicks, Date and Frame Counter. Tap *Edit* to change corner, size, opacity, color and font |
+| Info | normal | Version, developer, Discord link and Reset Label Styles |
 
 Red tabs contain features that may get you banned. Use them at your own risk.
 Safe Mode (on by default) does not save level progress or completions while Noclip, Show Hitboxes or SpeedHack is active.
@@ -38,7 +38,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.8.0 by HoangPhuccGD loaded
+Moded v1.9.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

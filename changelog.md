@@ -1,5 +1,29 @@
 # Moded Changelog
 
+## v1.9.0
+
+More options in every tab. The Hacks tab now has 4 pages, each with its own title.
+
+**Hacks**
+- **Noclip Player 1 / Player 2**: choose which player Noclip protects
+- **Noclip Flash**: the screen flashes red each time Noclip saves you
+- **Hitbox options** (page 3): Hitbox Fill on/off, Hitbox Width, Trail Length (10-120 frames) and colors for the player, hazards and solid blocks (Yellow, Red, Blue, Cyan, Green, Pink, Orange, White)
+- **Safe Mode Warning**: at the start of a level, a message tells you if hacks are on and whether Safe Mode protects you or is OFF
+- When Safe Mode blocks a level completion, a message now tells you so
+- **Disable All Hacks** moved to the last page (FPS Bypass)
+
+**SpeedHack**
+- **Only Inside Levels**: the speed multiplier applies only while playing, so menus stay normal
+
+**Decorate**
+- **Button Opacity** and **Button Size** for the floating Moded button
+
+**Labels** (now 17, in 3 pages)
+- New labels: **Attempt Time**, **Total Deaths**, **Max CPS**, **Attempt Clicks**, **Date** and **Frame Counter**
+
+**Info**
+- **Reset Label Styles** button puts every label back to its default look
+
 ## v1.8.0
 
 Big update: many new hacks, safe mods, visual mods and labels. The panel now has **pages** (< and > in the bottom corners) so every tab can hold more options.
