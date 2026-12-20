@@ -15,15 +15,15 @@ Tap the round `>_` button (left side of the screen) to open the panel. The butto
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Safe Mode, Noclip, Show Hitboxes |
+| Hacks | red | Safe Mode, Noclip, No Spikes, Show Hitboxes, Hitbox Trail |
 | Decorate | normal | Unlock All Icons & Colors (visual only) |
-| Safe | normal | Nothing yet (more safe mods coming soon) |
+| Safe | normal | Confirm Restart, Confirm Exit |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.5x, 1x, 2x, 5x) |
-| Labels | normal | FPS, CPS and Attempt labels. Tap *Edit* to change corner, size, opacity and color |
+| Labels | normal | FPS, CPS, Attempt, Percentage and Clock labels. Tap *Edit* to change corner, size, opacity, color and font |
 | Info | normal | Version, developer and Discord link |
 
 Red tabs contain features that may get you banned. Use them at your own risk.
-Safe Mode (on by default) does not save level progress while Noclip, Show Hitboxes or SpeedHack is active.
+Safe Mode (on by default) does not save level progress while Noclip, No Spikes, Show Hitboxes or SpeedHack is active.
 Everything is off by default, and the same options are also available in the Geode mod settings.
 
 ## Install
@@ -37,7 +37,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.5.0 by HoangPhuccGD loaded
+Moded v1.6.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

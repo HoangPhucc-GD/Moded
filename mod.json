@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.5.0",
+	"version": "v1.6.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a tabbed panel: Hacks, Decorate, Safe, SpeedHack, Labels and Info.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -46,7 +46,7 @@
 			"type": "bool",
 			"default": false,
 			"name": "Show Hitboxes (hack)",
-			"description": "Draw hitboxes of the player and objects while playing a level. Counts as a hack."
+			"description": "Draw the hitboxes of hazards (red), solid blocks (blue) and the player (green). Counts as a hack."
 		},
 		"unlock-all": {
 			"type": "bool",
@@ -58,7 +58,7 @@
 			"type": "bool",
 			"default": true,
 			"name": "Safe Mode",
-			"description": "Do not save level progress while Noclip, Show Hitboxes or SpeedHack is active."
+			"description": "Do not save level progress while Noclip, No Spikes, Show Hitboxes or SpeedHack is active."
 		},
 		"show-fps": {
 			"type": "bool",
@@ -77,6 +77,42 @@
 			"default": false,
 			"name": "Attempt Label",
 			"description": "Show the attempt counter in the corner while playing."
+		},
+		"hitbox-trail": {
+			"type": "bool",
+			"default": false,
+			"name": "Hitbox Trail (hack)",
+			"description": "Draw a trail of the player's hitbox."
+		},
+		"no-spikes": {
+			"type": "bool",
+			"default": false,
+			"name": "No Spikes (hack)",
+			"description": "Hazards (spikes, saws) do not kill you. Counts as a hack."
+		},
+		"confirm-restart": {
+			"type": "bool",
+			"default": false,
+			"name": "Confirm Restart",
+			"description": "Ask before restarting from the pause menu."
+		},
+		"confirm-exit": {
+			"type": "bool",
+			"default": false,
+			"name": "Confirm Exit",
+			"description": "Ask before exiting a level from the pause menu."
+		},
+		"show-percent": {
+			"type": "bool",
+			"default": false,
+			"name": "Percentage Label",
+			"description": "Show the level percentage with 2 decimals while playing."
+		},
+		"show-clock": {
+			"type": "bool",
+			"default": false,
+			"name": "Clock Label",
+			"description": "Show the current time while playing."
 		}
 	},
 	"resources": {

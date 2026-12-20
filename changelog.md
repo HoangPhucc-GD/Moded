@@ -1,5 +1,16 @@
 # Moded Changelog
 
+## v1.6.0
+
+- **Show Hitboxes rewritten**: Moded now draws the hitboxes itself (hazards red, solid blocks blue, players green) instead of relying on the game's debug draw, which is what QOL Mod does as well
+- New hacks: **No Spikes** (hazards do not kill you) and **Hitbox Trail**
+- New safe mods: **Confirm Restart** and **Confirm Exit** for the pause menu
+- New labels: **Percentage** (2 decimals) and **Clock**
+- Labels can now use a different **font** (Pusab, Gold, Chat, Font 1-3); color, size, opacity and corner were already customizable
+- The label editor shows a live preview in the footer strip
+- Safe Mode also blocks saving while No Spikes is on
+- Removed the game debug-draw hook used by the old Show Hitboxes
+
 ## v1.5.0
 
 - The floating button is now hidden (and cannot be tapped) while you play a level or use the editor, and shows up again when the game is paused

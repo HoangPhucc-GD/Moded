@@ -4,7 +4,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCScheduler.hpp>
@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <ctime>
 #include <deque>
 #include <string>
 #include <vector>
@@ -34,7 +35,7 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("hitboxes") || speed() != 1.f;
+        return on("noclip") || on("no-spikes") || on("hitboxes") || speed() != 1.f;
     }
 
     // --- click tracking for the CPS label ---
@@ -58,12 +59,15 @@ namespace moded {
         return static_cast<int>(data.size());
     }
 
-    // --- corner labels (FPS / CPS / Attempt) and how they look ---
-    inline constexpr char const* LABEL_IDS[3] = {"fps", "cps", "attempt"};
-    inline constexpr char const* LABEL_NAMES[3] = {"FPS counter", "CPS counter", "Attempt counter"};
-    inline constexpr char const* LABEL_SETTINGS[3] = {"show-fps", "show-cps", "show-attempt"};
+    // --- corner labels and how they look ---
+    inline constexpr int LABEL_COUNT = 5;
+    inline constexpr char const* LABEL_IDS[LABEL_COUNT] = {"fps", "cps", "attempt", "percent", "clock"};
+    inline constexpr char const* LABEL_NAMES[LABEL_COUNT] = {"FPS counter", "CPS counter", "Attempt counter", "Percentage", "Clock"};
+    inline constexpr char const* LABEL_SETTINGS[LABEL_COUNT] = {"show-fps", "show-cps", "show-attempt", "show-percent", "show-clock"};
     inline constexpr char const* CORNER_NAMES[4] = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
     inline constexpr char const* COLOR_NAMES[8] = {"White", "Cyan", "Pink", "Green", "Yellow", "Orange", "Purple", "Red"};
+    inline constexpr char const* FONT_FILES[6] = {"bigFont.fnt", "goldFont.fnt", "chatFont.fnt", "gjFont01.fnt", "gjFont02.fnt", "gjFont03.fnt"};
+    inline constexpr char const* FONT_NAMES[6] = {"Pusab", "Gold", "Chat", "Font 1", "Font 2", "Font 3"};
 
     inline ccColor3B paletteColor(int i) {
         static ccColor3B const palette[8] = {
@@ -78,10 +82,11 @@ namespace moded {
         float scale = 0.4f;
         int opacity = 70;    // percent
         int color = 0;       // palette index
+        int font = 0;        // FONT_FILES index
     };
 
     inline LabelStyle& style(int i) {
-        static LabelStyle styles[3];
+        static LabelStyle styles[LABEL_COUNT];
         return styles[i];
     }
 
@@ -91,12 +96,13 @@ namespace moded {
 
     inline void loadStyles() {
         auto mod = Mod::get();
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < LABEL_COUNT; ++i) {
             auto& s = style(i);
             s.corner = std::clamp(mod->getSavedValue<int>(styleKey(i, "corner"), 0), 0, 3);
             s.scale = std::clamp(static_cast<float>(mod->getSavedValue<double>(styleKey(i, "scale"), 0.4)), 0.2f, 1.0f);
             s.opacity = std::clamp(mod->getSavedValue<int>(styleKey(i, "opacity"), 70), 10, 100);
             s.color = std::clamp(mod->getSavedValue<int>(styleKey(i, "color"), 0), 0, 7);
+            s.font = std::clamp(mod->getSavedValue<int>(styleKey(i, "font"), 0), 0, 5);
         }
     }
 
@@ -107,6 +113,13 @@ namespace moded {
         mod->setSavedValue<double>(styleKey(i, "scale"), static_cast<double>(s.scale));
         mod->setSavedValue<int>(styleKey(i, "opacity"), s.opacity);
         mod->setSavedValue<int>(styleKey(i, "color"), s.color);
+        mod->setSavedValue<int>(styleKey(i, "font"), s.font);
+    }
+
+    inline CCLabelBMFont* makeLabel(char const* text, int font) {
+        auto label = CCLabelBMFont::create(text, FONT_FILES[std::clamp(font, 0, 5)]);
+        if (!label) label = CCLabelBMFont::create(text, "bigFont.fnt");
+        return label;
     }
 }
 
@@ -139,7 +152,7 @@ protected:
     };
 
     int m_tab = 0;
-    int m_sub = -1;  // Labels tab: -1 = list, 0..2 = editing that label
+    int m_sub = -1;  // Labels tab: -1 = list, otherwise the label being edited
     std::vector<CCNode*> m_nodes;
     CCLabelBMFont* m_speedLabel = nullptr;
 
@@ -193,8 +206,8 @@ protected:
         m_nodes.push_back(node);
     }
 
-    CCLabelBMFont* addLabel(char const* text, CCPoint offset, float scale, bool left, ccColor3B color = ccc3(255, 255, 255), char const* font = "bigFont.fnt") {
-        auto label = CCLabelBMFont::create(text, font);
+    CCLabelBMFont* addLabel(char const* text, CCPoint offset, float scale, bool left, ccColor3B color = ccc3(255, 255, 255), int font = 0) {
+        auto label = moded::makeLabel(text, font);
         label->setScale(scale);
         label->setColor(color);
         if (left) label->setAnchorPoint({0.f, 0.5f});
@@ -287,48 +300,51 @@ protected:
 
     // --- Labels tab ---------------------------------------------------
     void buildLabelList() {
-        this->addHeader("Labels - shown in the corner", false);
-        for (int i = 0; i < 3; ++i) {
-            float y = 52.f - i * 32.f;
+        this->addHeader("Labels - shown while playing", false);
+        for (int i = 0; i < moded::LABEL_COUNT; ++i) {
+            float y = 56.f - i * 26.f;
             this->addToggle(moded::LABEL_SETTINGS[i], moded::LABEL_NAMES[i], y);
-            this->addPill("Edit", CCSize(56.f, 24.f), edgeColor(), navyColor(), i, menu_selector(ModedPopup::onLabelEdit), ccp(150.f, y));
+            this->addPill("Edit", CCSize(56.f, 22.f), edgeColor(), navyColor(), i, menu_selector(ModedPopup::onLabelEdit), ccp(150.f, y));
         }
-        this->addFooter("Tap Edit to change position, size, opacity and color");
+        this->addFooter("Tap Edit to change position, size, opacity, color and font");
     }
 
     void buildLabelEditor(int i) {
         auto& s = moded::style(i);
         auto adjust = menu_selector(ModedPopup::onLabelAdjust);
+        CCSize pillSize(110.f, 22.f), smallSize(34.f, 22.f);
 
         this->addPill("< Back", CCSize(60.f, 22.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onLabelBack), ccp(-52.f, 82.f));
         auto title = fmt::format("{} - customize", moded::LABEL_NAMES[i]);
         this->addLabel(title.c_str(), ccp(85.f, 82.f), 0.38f, false, cyan());
 
-        float rows[4] = {54.f, 26.f, -2.f, -30.f};
+        float rows[5] = {56.f, 30.f, 4.f, -22.f, -48.f};
 
         this->addLabel("Position", ccp(-85.f, rows[0]), 0.45f, true);
-        this->addPill(moded::CORNER_NAMES[s.corner], CCSize(110.f, 24.f), edgeColor(), navyColor(), i * 10 + 4, adjust, ccp(110.f, rows[0]));
+        this->addPill(moded::CORNER_NAMES[s.corner], pillSize, edgeColor(), navyColor(), i * 10 + 4, adjust, ccp(110.f, rows[0]));
 
         this->addLabel("Size", ccp(-85.f, rows[1]), 0.45f, true);
-        this->addPill("-", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 0, adjust, ccp(70.f, rows[1]));
-        this->addLabel(fmt::format("{:.2f}", s.scale).c_str(), ccp(110.f, rows[1]), 0.55f, false, white(), "goldFont.fnt");
-        this->addPill("+", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 1, adjust, ccp(150.f, rows[1]));
+        this->addPill("-", smallSize, edgeColor(), navyColor(), i * 10 + 0, adjust, ccp(70.f, rows[1]));
+        this->addLabel(fmt::format("{:.2f}", s.scale).c_str(), ccp(110.f, rows[1]), 0.55f, false, white(), 1);
+        this->addPill("+", smallSize, edgeColor(), navyColor(), i * 10 + 1, adjust, ccp(150.f, rows[1]));
 
         this->addLabel("Opacity", ccp(-85.f, rows[2]), 0.45f, true);
-        this->addPill("-", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 2, adjust, ccp(70.f, rows[2]));
-        this->addLabel(fmt::format("{}%", s.opacity).c_str(), ccp(110.f, rows[2]), 0.55f, false, white(), "goldFont.fnt");
-        this->addPill("+", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 3, adjust, ccp(150.f, rows[2]));
+        this->addPill("-", smallSize, edgeColor(), navyColor(), i * 10 + 2, adjust, ccp(70.f, rows[2]));
+        this->addLabel(fmt::format("{}%", s.opacity).c_str(), ccp(110.f, rows[2]), 0.55f, false, white(), 1);
+        this->addPill("+", smallSize, edgeColor(), navyColor(), i * 10 + 3, adjust, ccp(150.f, rows[2]));
 
         this->addLabel("Color", ccp(-85.f, rows[3]), 0.45f, true);
-        this->addPill(moded::COLOR_NAMES[s.color], CCSize(110.f, 24.f), edgeColor(), navyColor(), i * 10 + 5, adjust, ccp(110.f, rows[3]), moded::paletteColor(s.color));
+        this->addPill(moded::COLOR_NAMES[s.color], pillSize, edgeColor(), navyColor(), i * 10 + 5, adjust, ccp(110.f, rows[3]), moded::paletteColor(s.color));
 
-        // live preview
-        static char const* samples[3] = {"FPS: 60", "CPS: 8", "Attempt: 12"};
-        auto preview = this->addLabel(samples[i], ccp(80.f, -52.f), s.scale, false, moded::paletteColor(s.color));
+        this->addLabel("Font", ccp(-85.f, rows[4]), 0.45f, true);
+        this->addPill(moded::FONT_NAMES[s.font], pillSize, edgeColor(), navyColor(), i * 10 + 6, adjust, ccp(110.f, rows[4]));
+
+        // live preview in the footer strip
+        static char const* samples[moded::LABEL_COUNT] = {"FPS: 60", "CPS: 8", "Attempt: 12", "98.45%", "12:34"};
+        float previewScale = std::min(s.scale, 0.8f);
+        auto preview = this->addLabel(samples[i], ccp(55.f, -82.f), previewScale, false, moded::paletteColor(s.color), s.font);
         preview->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
-        preview->limitLabelWidth(240.f, s.scale, 0.1f);
-
-        this->addFooter("Changes apply to the next level you play");
+        preview->limitLabelWidth(250.f, previewScale, 0.1f);
     }
 
     // --- building -----------------------------------------------------
@@ -341,21 +357,24 @@ protected:
         switch (m_tab) {
             case 0: // Hacks: can get you banned
                 this->addHeader("Hacks - may get you banned", true);
-                this->addToggle("safe-mode", "Safe Mode", 52.f);
-                this->addToggle("noclip", "Noclip", 20.f, true);
-                this->addToggle("hitboxes", "Show Hitboxes", -12.f, true);
+                this->addToggle("safe-mode", "Safe Mode", 56.f);
+                this->addToggle("noclip", "Noclip", 30.f, true);
+                this->addToggle("no-spikes", "No Spikes", 4.f, true);
+                this->addToggle("hitboxes", "Show Hitboxes", -22.f, true);
+                this->addToggle("hitbox-trail", "Hitbox Trail", -48.f, true);
                 this->addFooter("Safe Mode: no progress is saved while hacks are on");
                 break;
 
             case 1: // Decorate: visual only
                 this->addHeader("Decorate - visual changes only", false);
-                this->addToggle("unlock-all", "Unlock All Icons & Colors", 52.f);
+                this->addToggle("unlock-all", "Unlock All Icons & Colors", 56.f);
                 this->addFooter("Decorate mods only change how things look");
                 break;
 
             case 2: // Safe: harmless helpers
                 this->addHeader("Safe - harmless helpers", false);
-                this->addLabel("More safe mods are coming soon", ccp(55.f, 20.f), 0.4f, false, white());
+                this->addToggle("confirm-restart", "Confirm Restart", 56.f);
+                this->addToggle("confirm-exit", "Confirm Exit", 30.f);
                 this->addFooter("Safe mods never put your account at risk");
                 break;
 
@@ -364,7 +383,7 @@ protected:
                 this->addToggle("speedhack", "Enable SpeedHack", 52.f, true);
                 this->addLabel("Speed multiplier", ccp(55.f, 24.f), 0.4f, false, cyan());
                 this->addPill("-", CCSize(44.f, 28.f), edge, navy, -10, menu_selector(ModedPopup::onSpeedStep), ccp(-15.f, -2.f));
-                m_speedLabel = this->addLabel(speedText().c_str(), ccp(55.f, -2.f), 0.8f, false, white(), "goldFont.fnt");
+                m_speedLabel = this->addLabel(speedText().c_str(), ccp(55.f, -2.f), 0.8f, false, white(), 1);
                 this->addPill("+", CCSize(44.f, 28.f), edge, navy, 10, menu_selector(ModedPopup::onSpeedStep), ccp(125.f, -2.f));
                 this->addPill("0.5x", CCSize(52.f, 26.f), edge, navy, 50, menu_selector(ModedPopup::onSpeedPreset), ccp(-38.f, -40.f));
                 this->addPill("1x", CCSize(52.f, 26.f), edge, navy, 100, menu_selector(ModedPopup::onSpeedPreset), ccp(24.f, -40.f));
@@ -380,7 +399,7 @@ protected:
 
             default: { // Info
                 auto name = fmt::format("Moded {}", Mod::get()->getVersion().toVString());
-                this->addLabel(name.c_str(), ccp(55.f, 56.f), 0.8f, false, white(), "goldFont.fnt");
+                this->addLabel(name.c_str(), ccp(55.f, 56.f), 0.8f, false, white(), 1);
                 this->addLabel("by HoangPhuccGD", ccp(55.f, 26.f), 0.5f, false);
                 this->addPill("Discord", CCSize(130.f, 28.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -8.f));
                 this->addLabel("discord.gg/xppM27hKrt", ccp(55.f, -34.f), 0.4f, false, cyan());
@@ -440,10 +459,10 @@ protected:
         this->rebuildNextFrame();
     }
 
-    // tag = label * 10 + action: 0 size-, 1 size+, 2 opacity-, 3 opacity+, 4 corner, 5 color
+    // tag = label * 10 + action: 0 size-, 1 size+, 2 opacity-, 3 opacity+, 4 corner, 5 color, 6 font
     void onLabelAdjust(CCObject* sender) {
         int tag = static_cast<CCNode*>(sender)->getTag();
-        int i = std::clamp(tag / 10, 0, 2);
+        int i = std::clamp(tag / 10, 0, moded::LABEL_COUNT - 1);
         auto& s = moded::style(i);
 
         switch (tag % 10) {
@@ -453,6 +472,7 @@ protected:
             case 3: s.opacity = std::clamp(s.opacity + 10, 10, 100); break;
             case 4: s.corner = (s.corner + 1) % 4; break;
             case 5: s.color = (s.color + 1) % 8; break;
+            case 6: s.font = (s.font + 1) % 6; break;
             default: break;
         }
         moded::saveStyle(i);
@@ -569,6 +589,31 @@ class $modify(ModedDirector, CCDirector) {
 };
 
 // ---------------------------------------------------------------------
+// Safe: Confirm Restart / Confirm Exit (pause menu)
+// ---------------------------------------------------------------------
+class $modify(ModedPauseLayer, PauseLayer) {
+    void onRestart(CCObject* sender) {
+        if (!moded::on("confirm-restart")) {
+            PauseLayer::onRestart(sender);
+            return;
+        }
+        createQuickPopup("Restart", "Restart the level?", "No", "Yes", [this, sender](FLAlertLayer*, bool yes) {
+            if (yes) PauseLayer::onRestart(sender);
+        });
+    }
+
+    void onQuit(CCObject* sender) {
+        if (!moded::on("confirm-exit")) {
+            PauseLayer::onQuit(sender);
+            return;
+        }
+        createQuickPopup("Exit", "Exit the level?", "No", "Yes", [this, sender](FLAlertLayer*, bool yes) {
+            if (yes) PauseLayer::onQuit(sender);
+        });
+    }
+};
+
+// ---------------------------------------------------------------------
 // Click tracking (CPS label)
 // ---------------------------------------------------------------------
 class $modify(ModedPlayerObject, PlayerObject) {
@@ -584,84 +629,129 @@ class $modify(ModedPlayerObject, PlayerObject) {
 };
 
 // ---------------------------------------------------------------------
-// Show Hitboxes (draw call): make sure the game draws them while the hack is on
-// ---------------------------------------------------------------------
-class $modify(ModedBaseLayer, GJBaseGameLayer) {
-    void updateDebugDraw() {
-        if (!moded::on("hitboxes")) {
-            GJBaseGameLayer::updateDebugDraw();
-            return;
-        }
-
-        m_isDebugDrawEnabled = true;
-        auto gm = GameManager::get();
-        bool old = gm->getGameVariable("0166");
-        gm->setGameVariable("0166", true);
-        GJBaseGameLayer::updateDebugDraw();
-        gm->setGameVariable("0166", old);
-    }
-};
-
-// ---------------------------------------------------------------------
-// Noclip + Show Hitboxes + corner labels (FPS / CPS / Attempt)
+// Noclip, No Spikes, Show Hitboxes, Hitbox Trail and the corner labels
 // ---------------------------------------------------------------------
 class $modify(ModedPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* labels[3] = {nullptr, nullptr, nullptr};
-        std::string text[3];
+        CCLabelBMFont* labels[moded::LABEL_COUNT] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        std::string text[moded::LABEL_COUNT];
+        int fontApplied[moded::LABEL_COUNT] = {-1, -1, -1, -1, -1};
         std::string fpsText = "FPS: --";
         int frames = 0;
         int attemptCount = 0;
-        bool hitboxesOn = false;
         moded::Clock::time_point last = moded::Clock::now();
+
+        CCDrawNode* hitboxNode = nullptr;
+        std::deque<CCRect> trail;
     };
 
     void resetLevel() {
         PlayLayer::resetLevel();
         m_fields->attemptCount++;
+        m_fields->trail.clear();
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
-        // Keep the anti-cheat spike deadly so the level's self-destruct still works.
-        if (moded::on("noclip") && object != m_anticheatSpike) {
-            static bool logged = false;
-            if (!logged) {
-                logged = true;
-                log::info("Moded: Noclip blocked a death");
+        // The anti-cheat spike always kills, so a level's self-destruct still works.
+        if (object != m_anticheatSpike) {
+            bool block = moded::on("noclip") ||
+                (moded::on("no-spikes") && object && object->m_objectType == GameObjectType::Hazard);
+            if (block) {
+                static bool logged = false;
+                if (!logged) {
+                    logged = true;
+                    log::info("Moded: Noclip / No Spikes blocked a death");
+                }
+                return;
             }
-            return;
         }
         PlayLayer::destroyPlayer(player, object);
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-
-        // Show Hitboxes: the game only draws them when its debug draw flag is on
-        if (moded::on("hitboxes")) {
-            if (!m_fields->hitboxesOn) {
-                m_fields->hitboxesOn = true;
-                log::info("Moded: Show Hitboxes active");
-            }
-            m_isDebugDrawEnabled = true;
-            this->updateDebugDraw();
-        } else if (m_fields->hitboxesOn) {
-            m_fields->hitboxesOn = false;
-            m_isDebugDrawEnabled = false;
-            this->updateDebugDraw();
-        }
-
+        this->updateModedHitboxes();
         this->updateModedLabels();
     }
 
-    // the labels are created the first time they are needed
+    // --- Show Hitboxes / Hitbox Trail: drawn by Moded itself (not by the game's debug draw) ---
+    void updateModedHitboxes() {
+        auto f = m_fields.self();
+        bool boxes = moded::on("hitboxes");
+        bool trail = moded::on("hitbox-trail");
+
+        if (!boxes && !trail) {
+            if (f->hitboxNode) {
+                f->hitboxNode->clear();
+                f->hitboxNode->setVisible(false);
+            }
+            f->trail.clear();
+            return;
+        }
+
+        if (!f->hitboxNode) {
+            if (!m_objectLayer) return;
+            f->hitboxNode = CCDrawNode::create();
+            m_objectLayer->addChild(f->hitboxNode, 1000);
+            log::info("Moded: hitbox layer created");
+        }
+
+        auto node = f->hitboxNode;
+        node->setVisible(true);
+        node->clear();
+
+        auto drawRect = [node](CCRect const& r, ccColor4F border, float fillAlpha) {
+            CCPoint pts[4] = {
+                ccp(r.getMinX(), r.getMinY()), ccp(r.getMaxX(), r.getMinY()),
+                ccp(r.getMaxX(), r.getMaxY()), ccp(r.getMinX(), r.getMaxY()),
+            };
+            node->drawPolygon(pts, 4, ccc4f(border.r, border.g, border.b, fillAlpha), 0.7f, border);
+        };
+
+        // trail of the player's hitbox
+        if (m_player1) {
+            if (trail) {
+                f->trail.push_back(m_player1->getObjectRect());
+                while (f->trail.size() > 90) f->trail.pop_front();
+                for (auto const& r : f->trail) drawRect(r, ccc4f(0.55f, 1.f, 0.7f, 0.45f), 0.f);
+            } else {
+                f->trail.clear();
+            }
+        }
+
+        if (!boxes) return;
+
+        // objects near the player: hazards in red, solid blocks in blue
+        float px = m_player1 ? m_player1->getPositionX() : 0.f;
+        float range = CCDirector::get()->getWinSize().width * 1.2f;
+        if (m_objects) {
+            for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj || std::abs(obj->getPositionX() - px) > range) continue;
+
+                auto type = obj->m_objectType;
+                if (type == GameObjectType::Hazard) {
+                    drawRect(obj->getObjectRect(), ccc4f(1.f, 0.2f, 0.2f, 1.f), 0.12f);
+                } else if (type == GameObjectType::Solid) {
+                    drawRect(obj->getObjectRect(), ccc4f(0.25f, 0.5f, 1.f, 1.f), 0.08f);
+                }
+            }
+        }
+
+        // the players in green
+        if (m_player1) drawRect(m_player1->getObjectRect(), ccc4f(0.2f, 1.f, 0.4f, 1.f), 0.12f);
+        if (m_player2 && m_player2->isVisible()) drawRect(m_player2->getObjectRect(), ccc4f(0.2f, 1.f, 0.4f, 1.f), 0.12f);
+    }
+
+    // --- corner labels (created the first time they are needed) ---
     void ensureLabels() {
         if (m_fields->labels[0] || !m_uiLayer) return;
-        for (int i = 0; i < 3; ++i) {
-            auto label = CCLabelBMFont::create("", "bigFont.fnt");
+        for (int i = 0; i < moded::LABEL_COUNT; ++i) {
+            int font = moded::style(i).font;
+            auto label = moded::makeLabel("", font);
             label->setVisible(false);
             m_uiLayer->addChild(label, 100);
             m_fields->labels[i] = label;
+            m_fields->fontApplied[i] = font;
         }
         log::info("Moded: corner labels created");
     }
@@ -681,27 +771,41 @@ class $modify(ModedPlayLayer, PlayLayer) {
             f->last = now;
         }
 
-        std::string texts[3] = {
+        std::time_t t = std::time(nullptr);
+        std::tm const* lt = std::localtime(&t);
+        std::string clock = lt ? fmt::format("{:02}:{:02}", lt->tm_hour, lt->tm_min) : std::string("--:--");
+
+        std::string texts[moded::LABEL_COUNT] = {
             f->fpsText,
             fmt::format("CPS: {}", moded::cps()),
             fmt::format("Attempt: {}", std::max(1, f->attemptCount)),
+            fmt::format("{:.2f}%", this->getCurrentPercent()),
+            clock,
         };
 
         auto win = CCDirector::get()->getWinSize();
         float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
 
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             auto label = f->labels[i];
             bool show = moded::on(moded::LABEL_SETTINGS[i]);
             label->setVisible(show);
             if (!show) continue;
+
+            auto const& s = moded::style(i);
+
+            // font changed in the panel
+            if (f->fontApplied[i] != s.font) {
+                label->setFntFile(moded::FONT_FILES[s.font]);
+                f->fontApplied[i] = s.font;
+                f->text[i].clear();
+            }
 
             if (f->text[i] != texts[i]) {
                 f->text[i] = texts[i];
                 label->setString(texts[i].c_str());
             }
 
-            auto const& s = moded::style(i);
             bool right = (s.corner == 1 || s.corner == 3);
             bool top = (s.corner == 0 || s.corner == 1);
             float lineHeight = 36.f * s.scale;
