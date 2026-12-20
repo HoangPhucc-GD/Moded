@@ -12,18 +12,19 @@ QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](https://geod
 ## Moded panel
 
 Tap the Moded logo button (left side of the screen) to open the panel. The button is hidden while you play a level and shows again when you pause.
+Tabs with many options have several pages: use the **<** and **>** buttons in the bottom corners.
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Safe Mode, Noclip, Show Hitboxes, Hitbox Trail |
-| Decorate | normal | Unlock All Icons & Colors (visual only) |
-| Safe | normal | Confirm Restart, Confirm Exit |
-| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.5x, 1x, 2x, 5x) |
-| Labels | normal | FPS, CPS, Attempt, Percentage and Clock labels. Tap *Edit* to change corner, size, opacity, color and font |
+| Hacks | red | Safe Mode, Noclip, Show Hitboxes, Hitbox Trail, Hitboxes On Death, Noclip Auto-Kill (+ accuracy limit), Disable All Hacks |
+| Decorate | normal | Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect |
+| Safe | normal | Confirm Restart, Confirm Exit, Auto Practice Mode, Custom Respawn Time (+ delay) |
+| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio; page 2: FPS Bypass, FPS limit and presets |
+| Labels | normal | FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run and Level Name. Tap *Edit* to change corner, size, opacity, color and font |
 | Info | normal | Version, developer and Discord link |
 
 Red tabs contain features that may get you banned. Use them at your own risk.
-Safe Mode (on by default) does not save level progress while Noclip, Show Hitboxes or SpeedHack is active.
+Safe Mode (on by default) does not save level progress or completions while Noclip, Show Hitboxes or SpeedHack is active.
 Everything is off by default, and the same options are also available in the Geode mod settings.
 
 ## Install
@@ -37,7 +38,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.7.0 by HoangPhuccGD loaded
+Moded v1.8.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

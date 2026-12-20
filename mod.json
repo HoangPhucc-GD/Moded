@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.7.0",
+	"version": "v1.8.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, customizable Labels and Info. Noclip accuracy, rainbow icon, FPS bypass and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -58,7 +58,7 @@
 			"type": "bool",
 			"default": true,
 			"name": "Safe Mode",
-			"description": "Do not save level progress while Noclip, Show Hitboxes or SpeedHack is active."
+			"description": "Do not save level progress or completions while Noclip, Show Hitboxes or SpeedHack is active."
 		},
 		"show-fps": {
 			"type": "bool",
@@ -107,6 +107,122 @@
 			"default": false,
 			"name": "Clock Label",
 			"description": "Show the current time while playing."
+		},
+		"noclip-autokill": {
+			"type": "bool",
+			"default": false,
+			"name": "Noclip Auto-Kill (hack)",
+			"description": "While Noclip is on, die when the accuracy of the attempt falls below the limit below."
+		},
+		"noclip-autokill-percent": {
+			"type": "float",
+			"default": 90.0,
+			"min": 50.0,
+			"max": 99.0,
+			"name": "Auto-Kill Accuracy Limit",
+			"description": "Accuracy (%) under which Auto-Kill makes you die."
+		},
+		"hitboxes-on-death": {
+			"type": "bool",
+			"default": false,
+			"name": "Hitboxes On Death (hack)",
+			"description": "Show the hitboxes only after you die. Counts as a hack."
+		},
+		"no-death-effect": {
+			"type": "bool",
+			"default": false,
+			"name": "No Death Effect",
+			"description": "Do not play the explosion when you die. Visual only."
+		},
+		"rainbow-icon": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Icon",
+			"description": "Cycle your icon colors through the rainbow while playing. Visual only."
+		},
+		"rainbow-speed": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.1,
+			"max": 5.0,
+			"name": "Rainbow Speed",
+			"description": "How fast the Rainbow Icon colors change."
+		},
+		"auto-practice": {
+			"type": "bool",
+			"default": false,
+			"name": "Auto Practice Mode",
+			"description": "Start every level in practice mode."
+		},
+		"respawn-custom": {
+			"type": "bool",
+			"default": false,
+			"name": "Custom Respawn Time",
+			"description": "Use your own delay before the level restarts after you die."
+		},
+		"respawn-time": {
+			"type": "float",
+			"default": 0.5,
+			"min": 0.0,
+			"max": 2.0,
+			"name": "Respawn Delay",
+			"description": "Seconds to wait before restarting after a death. 0 restarts at once."
+		},
+		"speed-audio": {
+			"type": "bool",
+			"default": false,
+			"name": "SpeedHack Audio",
+			"description": "The music pitch follows the SpeedHack multiplier."
+		},
+		"fps-bypass": {
+			"type": "bool",
+			"default": false,
+			"name": "FPS Bypass",
+			"description": "Use the FPS limit below instead of the game's own frame rate."
+		},
+		"fps-value": {
+			"type": "int",
+			"default": 240,
+			"min": 30,
+			"max": 1000,
+			"name": "FPS Limit",
+			"description": "Target frames per second for FPS Bypass."
+		},
+		"show-accuracy": {
+			"type": "bool",
+			"default": false,
+			"name": "Noclip Accuracy Label",
+			"description": "Show the Noclip accuracy of the attempt while playing."
+		},
+		"show-deaths": {
+			"type": "bool",
+			"default": false,
+			"name": "Noclip Deaths Label",
+			"description": "Show how many times Noclip saved you in this attempt."
+		},
+		"show-clicks": {
+			"type": "bool",
+			"default": false,
+			"name": "Total Clicks Label",
+			"description": "Show how many times you clicked in this level."
+		},
+		"show-session": {
+			"type": "bool",
+			"default": false,
+			"name": "Session Time Label",
+			"description": "Show how long you have been in this level."
+		},
+		"show-best": {
+			"type": "bool",
+			"default": false,
+			"name": "Best Run Label",
+			"description": "Show the best percentage you reached in this session."
+		},
+		"show-level": {
+			"type": "bool",
+			"default": false,
+			"name": "Level Name Label",
+			"description": "Show the name of the level while playing."
 		}
 	},
 	"resources": {

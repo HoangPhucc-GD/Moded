@@ -14,8 +14,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <ctime>
 #include <deque>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -35,10 +37,15 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("hitboxes") || speed() != 1.f;
+        return on("noclip") || on("hitboxes") || on("hitboxes-on-death") || speed() != 1.f;
     }
 
-    // --- click tracking for the CPS label ---
+    // Settings that "Disable All Hacks" switches off
+    inline constexpr char const* HACK_IDS[] = {
+        "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "hitboxes-on-death", "speedhack",
+    };
+
+    // --- click tracking for the CPS and Clicks labels ---
     using Clock = std::chrono::steady_clock;
 
     inline std::deque<Clock::time_point>& clicks() {
@@ -46,8 +53,14 @@ namespace moded {
         return data;
     }
 
+    inline int& totalClicks() {
+        static int total = 0;
+        return total;
+    }
+
     inline void recordClick() {
         clicks().push_back(Clock::now());
+        ++totalClicks();
     }
 
     inline int cps() {
@@ -59,11 +72,88 @@ namespace moded {
         return static_cast<int>(data.size());
     }
 
+    inline Clock::time_point startTime() {
+        static auto start = Clock::now();
+        return start;
+    }
+
+    // --- colors ---
+    inline ccColor3B hsv(float h, float s = 1.f, float v = 1.f) {
+        h = std::fmod(h, 360.f);
+        if (h < 0.f) h += 360.f;
+        float c = v * s;
+        float x = c * (1.f - std::abs(std::fmod(h / 60.f, 2.f) - 1.f));
+        float m = v - c;
+        float r = 0.f, g = 0.f, b = 0.f;
+        if (h < 60.f)       { r = c; g = x; }
+        else if (h < 120.f) { r = x; g = c; }
+        else if (h < 180.f) { g = c; b = x; }
+        else if (h < 240.f) { g = x; b = c; }
+        else if (h < 300.f) { r = x; b = c; }
+        else                { r = c; b = x; }
+        auto to8 = [](float value) { return static_cast<GLubyte>(std::clamp(value * 255.f, 0.f, 255.f)); };
+        return ccc3(to8(r + m), to8(g + m), to8(b + m));
+    }
+
+    // --- FPS Bypass: set the frame interval, restore the original one when it is turned off ---
+    inline void applyFps() {
+        static bool applied = false;
+        static double original = 1.0 / 60.0;
+        static double current = 0.0;
+
+        auto director = CCDirector::get();
+        auto app = CCApplication::sharedApplication();
+        if (!director || !app) return;
+
+        if (on("fps-bypass")) {
+            if (!applied) {
+                original = director->getAnimationInterval();
+                applied = true;
+                log::info("Moded: FPS Bypass active");
+            }
+            double fps = std::clamp(static_cast<double>(Mod::get()->getSettingValue<int64_t>("fps-value")), 30.0, 1000.0);
+            double want = 1.0 / fps;
+            if (current != want) {
+                current = want;
+                app->setAnimationInterval(want);
+            }
+        } else if (applied) {
+            applied = false;
+            current = 0.0;
+            app->setAnimationInterval(original);
+        }
+    }
+
+    // --- SpeedHack Audio: the music follows the speed multiplier ---
+    inline void updateAudioPitch(float speedValue) {
+        static bool changed = false;
+        bool want = speedValue != 1.f && on("speed-audio");
+        if (!want && !changed) return;
+
+        auto engine = FMODAudioEngine::sharedEngine();
+        if (!engine || !engine->m_backgroundMusicChannel) return;
+        engine->m_backgroundMusicChannel->setPitch(want ? speedValue : 1.f);
+        changed = want;
+    }
+
     // --- corner labels and how they look ---
-    inline constexpr int LABEL_COUNT = 5;
-    inline constexpr char const* LABEL_IDS[LABEL_COUNT] = {"fps", "cps", "attempt", "percent", "clock"};
-    inline constexpr char const* LABEL_NAMES[LABEL_COUNT] = {"FPS counter", "CPS counter", "Attempt counter", "Percentage", "Clock"};
-    inline constexpr char const* LABEL_SETTINGS[LABEL_COUNT] = {"show-fps", "show-cps", "show-attempt", "show-percent", "show-clock"};
+    inline constexpr int LABEL_COUNT = 11;
+    inline constexpr char const* LABEL_IDS[LABEL_COUNT] = {
+        "fps", "cps", "attempt", "percent", "clock", "accuracy", "deaths", "clicks", "session", "best", "level",
+    };
+    inline constexpr char const* LABEL_NAMES[LABEL_COUNT] = {
+        "FPS counter", "CPS counter", "Attempt counter", "Percentage", "Clock",
+        "Noclip accuracy", "Noclip deaths", "Total clicks", "Session time", "Best run", "Level name",
+    };
+    inline constexpr char const* LABEL_SETTINGS[LABEL_COUNT] = {
+        "show-fps", "show-cps", "show-attempt", "show-percent", "show-clock",
+        "show-accuracy", "show-deaths", "show-clicks", "show-session", "show-best", "show-level",
+    };
+    inline constexpr char const* LABEL_SAMPLES[LABEL_COUNT] = {
+        "FPS: 60", "CPS: 8", "Attempt: 12", "98.45%", "12:34",
+        "Accuracy: 99.20%", "Deaths: 3", "Clicks: 142", "Time: 05:32", "Best: 87.5%", "Level Name",
+    };
+    inline constexpr int LABELS_PER_PAGE = 6;
     inline constexpr char const* CORNER_NAMES[4] = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
     inline constexpr char const* COLOR_NAMES[8] = {"White", "Cyan", "Pink", "Green", "Yellow", "Orange", "Purple", "Red"};
     inline constexpr char const* FONT_FILES[6] = {"bigFont.fnt", "goldFont.fnt", "chatFont.fnt", "gjFont01.fnt", "gjFont02.fnt", "gjFont03.fnt"};
@@ -121,9 +211,177 @@ namespace moded {
         if (!label) label = CCLabelBMFont::create(text, "bigFont.fnt");
         return label;
     }
+
+    // BEGIN-UI-DATA (plain C++ only, no Geode types)
+    // --- panel pages: every tab is a list of pages, every page a list of rows ---
+    enum class RowKind { Toggle, Stepper, Presets, Action };
+    enum Act { ActNone = 0, ActDisableHacks = 1 };
+
+    struct Row {
+        RowKind kind = RowKind::Toggle;
+        char const* id = "";       // setting id
+        char const* text = "";     // label shown in the panel
+        bool red = false;
+        bool isInt = false;
+        int decimals = 2;
+        double step = 0.0;
+        double lo = 0.0;
+        double hi = 0.0;
+        char const* suffix = "";
+        int count = 0;
+        double presets[6] = {};
+        int action = ActNone;
+    };
+
+    inline Row mkToggle(char const* id, char const* text, bool red = false) {
+        Row r;
+        r.kind = RowKind::Toggle;
+        r.id = id;
+        r.text = text;
+        r.red = red;
+        return r;
+    }
+
+    inline Row mkStepper(char const* id, char const* text, double step, double lo, double hi,
+                         int decimals, char const* suffix, bool isInt = false, bool red = false) {
+        Row r;
+        r.kind = RowKind::Stepper;
+        r.id = id;
+        r.text = text;
+        r.step = step;
+        r.lo = lo;
+        r.hi = hi;
+        r.decimals = decimals;
+        r.suffix = suffix;
+        r.isInt = isInt;
+        r.red = red;
+        return r;
+    }
+
+    inline Row mkPresets(char const* id, std::initializer_list<double> values, double lo, double hi,
+                         char const* suffix, bool isInt = false) {
+        Row r;
+        r.kind = RowKind::Presets;
+        r.id = id;
+        r.lo = lo;
+        r.hi = hi;
+        r.suffix = suffix;
+        r.isInt = isInt;
+        for (double v : values) {
+            if (r.count < 6) r.presets[r.count++] = v;
+        }
+        return r;
+    }
+
+    inline Row mkAction(int action, char const* text, bool red = false) {
+        Row r;
+        r.kind = RowKind::Action;
+        r.text = text;
+        r.red = red;
+        r.action = action;
+        return r;
+    }
+
+    struct TabData {
+        char const* header;
+        char const* footer;
+        bool red;
+        std::vector<std::vector<Row>> pages;
+    };
+
+    // Tabs 0-3 (Hacks, Decorate, Safe, SpeedHack). Labels (4) and Info (5) are built by hand.
+    inline TabData const& tabData(int tab) {
+        static TabData const data[4] = {
+            // 0 - Hacks (red)
+            {
+                "Hacks - may get you banned",
+                "Safe Mode: no progress is saved while hacks are on",
+                true,
+                {
+                    {
+                        mkToggle("safe-mode", "Safe Mode"),
+                        mkToggle("noclip", "Noclip", true),
+                        mkToggle("hitboxes", "Show Hitboxes", true),
+                        mkToggle("hitbox-trail", "Hitbox Trail", true),
+                        mkToggle("hitboxes-on-death", "Hitboxes On Death", true),
+                    },
+                    {
+                        mkToggle("noclip-autokill", "Noclip Auto-Kill", true),
+                        mkStepper("noclip-autokill-percent", "Kill below", 1.0, 50.0, 99.0, 0, "%", false, true),
+                        mkAction(ActDisableHacks, "Disable All Hacks", true),
+                    },
+                },
+            },
+            // 1 - Decorate
+            {
+                "Decorate - visual changes only",
+                "Decorate mods only change how things look",
+                false,
+                {
+                    {
+                        mkToggle("unlock-all", "Unlock All Icons & Colors"),
+                        mkToggle("rainbow-icon", "Rainbow Icon"),
+                        mkStepper("rainbow-speed", "Rainbow speed", 0.1, 0.1, 5.0, 1, "x"),
+                        mkToggle("no-death-effect", "No Death Effect"),
+                    },
+                },
+            },
+            // 2 - Safe
+            {
+                "Safe - harmless helpers",
+                "Safe mods never put your account at risk",
+                false,
+                {
+                    {
+                        mkToggle("confirm-restart", "Confirm Restart"),
+                        mkToggle("confirm-exit", "Confirm Exit"),
+                        mkToggle("auto-practice", "Auto Practice Mode"),
+                        mkToggle("respawn-custom", "Custom Respawn Time"),
+                        mkStepper("respawn-time", "Respawn delay", 0.05, 0.0, 2.0, 2, "s"),
+                    },
+                },
+            },
+            // 3 - SpeedHack (red)
+            {
+                "SpeedHack - may get you banned",
+                "SpeedHack can get your account banned",
+                true,
+                {
+                    {
+                        mkToggle("speedhack", "Enable SpeedHack", true),
+                        mkStepper("speed", "Speed", 0.1, 0.1, 10.0, 2, "x", false, true),
+                        mkPresets("speed", {0.25, 0.5, 1.0, 2.0, 3.0, 5.0}, 0.1, 10.0, "x"),
+                        mkToggle("speed-audio", "SpeedHack Audio"),
+                    },
+                    {
+                        mkToggle("fps-bypass", "FPS Bypass"),
+                        mkStepper("fps-value", "FPS limit", 10.0, 30.0, 1000.0, 0, "", true),
+                        mkPresets("fps-value", {60.0, 120.0, 144.0, 240.0, 360.0, 480.0}, 30.0, 1000.0, "", true),
+                    },
+                },
+            },
+        };
+        return data[tab];
+    }
+    // END-UI-DATA
+
+    inline double getNum(Row const& row) {
+        if (row.isInt) return static_cast<double>(Mod::get()->getSettingValue<int64_t>(row.id));
+        return Mod::get()->getSettingValue<double>(row.id);
+    }
+
+    inline void setNum(Row const& row, double value) {
+        value = std::clamp(value, row.lo, row.hi);
+        if (row.isInt) {
+            Mod::get()->setSettingValue<int64_t>(row.id, static_cast<int64_t>(std::llround(value)));
+        } else {
+            Mod::get()->setSettingValue<double>(row.id, std::round(value * 100.0) / 100.0);
+        }
+    }
 }
 
 $on_mod(Loaded) {
+    moded::startTime();
     moded::loadStyles();
     log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
     log::info("Join the community: {}", moded::DISCORD);
@@ -132,6 +390,7 @@ $on_mod(Loaded) {
 // ---------------------------------------------------------------------
 // Moded panel: tabs on the left, content on the right
 //   Hacks (red) | Decorate | Safe | SpeedHack (red) | Labels | Info
+// Tabs with a lot of options have several pages (< and > at the bottom corners).
 // The neon artwork lives in resources/moded-*.png. If a sprite is missing, plain colored
 // shapes are used instead, so the panel always works.
 // ---------------------------------------------------------------------
@@ -152,15 +411,16 @@ protected:
     };
 
     int m_tab = 0;
+    int m_page = 0;  // current page of the current tab
     int m_sub = -1;  // Labels tab: -1 = list, otherwise the label being edited
     std::vector<CCNode*> m_nodes;
-    CCLabelBMFont* m_speedLabel = nullptr;
 
     static ccColor3B pink() { return ccc3(255, 85, 165); }
     static ccColor3B cyan() { return ccc3(110, 235, 255); }
     static ccColor3B white() { return ccc3(255, 255, 255); }
     static ccColor3B edgeColor() { return ccc3(0, 215, 255); }
     static ccColor3B navyColor() { return ccc3(8, 20, 62); }
+    static ccColor3B activeColor() { return ccc3(20, 100, 200); }
 
     static CCSprite* sprite(char const* name) {
         return CCSprite::create(fmt::format("{}/{}", Mod::get()->getID(), name).c_str());
@@ -277,8 +537,13 @@ protected:
         this->place(button, m_buttonMenu, offset);
     }
 
+    // rows are 24 px apart, six per page
+    static float rowY(int row) {
+        return 58.f - row * 24.f;
+    }
+
     void addToggle(char const* id, char const* text, float y, bool red = false) {
-        auto toggler = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(ModedPopup::onToggle), 0.7f);
+        auto toggler = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(ModedPopup::onToggle), 0.62f);
         toggler->setID(id);
         toggler->toggle(moded::on(id));
         this->place(toggler, m_buttonMenu, ccp(-75.f, y));
@@ -286,27 +551,107 @@ protected:
     }
 
     void addHeader(char const* text, bool red) {
-        this->addLabel(text, ccp(55.f, 82.f), 0.4f, false, red ? pink() : cyan());
+        auto label = this->addLabel(text, ccp(55.f, 82.f), 0.4f, false, red ? pink() : cyan());
+        label->limitLabelWidth(215.f, 0.4f, 0.1f);
     }
 
     void addFooter(char const* text, bool red = false) {
         auto label = this->addLabel(text, ccp(55.f, -82.f), 0.3f, false, red ? pink() : white());
-        label->limitLabelWidth(260.f, 0.3f, 0.1f);
+        label->limitLabelWidth(240.f, 0.3f, 0.1f);
     }
 
-    static std::string speedText() {
-        return fmt::format("{:.2f}x", Mod::get()->getSettingValue<double>("speed"));
+    // < and > in the bottom corners, page number in the header corner
+    void addPager(int pages) {
+        if (pages <= 1) return;
+        this->addPill("<", CCSize(26.f, 18.f), edgeColor(), navyColor(), -1, menu_selector(ModedPopup::onPage), ccp(-82.f, -82.f));
+        this->addPill(">", CCSize(26.f, 18.f), edgeColor(), navyColor(), 1, menu_selector(ModedPopup::onPage), ccp(192.f, -82.f));
+        auto text = fmt::format("{}/{}", m_page + 1, pages);
+        this->addLabel(text.c_str(), ccp(185.f, 82.f), 0.4f, false, cyan());
+    }
+
+    int pageCount() const {
+        if (m_tab <= 3) return static_cast<int>(moded::tabData(m_tab).pages.size());
+        if (m_tab == 4 && m_sub < 0) return (moded::LABEL_COUNT + moded::LABELS_PER_PAGE - 1) / moded::LABELS_PER_PAGE;
+        return 1;
+    }
+
+    static std::string valueText(moded::Row const& row) {
+        double value = moded::getNum(row);
+        if (row.isInt) return fmt::format("{}{}", static_cast<long long>(std::llround(value)), row.suffix);
+        return fmt::format("{:.{}f}{}", value, row.decimals, row.suffix);
+    }
+
+    // --- generic rows (Hacks, Decorate, Safe, SpeedHack) --------------
+    void addRow(moded::Row const& row, int index) {
+        float y = rowY(index);
+        ccColor3B edge = edgeColor();
+        ccColor3B navy = navyColor();
+
+        switch (row.kind) {
+            case moded::RowKind::Toggle:
+                this->addToggle(row.id, row.text, y, row.red);
+                break;
+
+            case moded::RowKind::Stepper: {
+                auto step = menu_selector(ModedPopup::onStep);
+                CCSize smallSize(34.f, 22.f);
+                this->addLabel(row.text, ccp(-85.f, y), 0.45f, true, row.red ? pink() : white());
+                this->addPill("-", smallSize, edge, navy, index * 10 + 0, step, ccp(70.f, y));
+                auto value = valueText(row);
+                this->addLabel(value.c_str(), ccp(110.f, y), 0.55f, false, white(), 1);
+                this->addPill("+", smallSize, edge, navy, index * 10 + 1, step, ccp(150.f, y));
+                break;
+            }
+
+            case moded::RowKind::Presets: {
+                double current = moded::getNum(row);
+                for (int i = 0; i < row.count; ++i) {
+                    float x = 55.f + (static_cast<float>(i) - (row.count - 1) / 2.f) * 48.f;
+                    auto text = fmt::format("{:g}{}", row.presets[i], row.suffix);
+                    bool active = std::abs(current - row.presets[i]) < 0.0001;
+                    this->addPill(text.c_str(), CCSize(46.f, 24.f), edge, active ? activeColor() : navy,
+                                  index * 10 + i, menu_selector(ModedPopup::onPreset), ccp(x, y));
+                }
+                break;
+            }
+
+            case moded::RowKind::Action:
+                this->addPill(row.text, CCSize(190.f, 24.f), row.red ? ccc3(255, 70, 190) : edge, navy,
+                              row.action, menu_selector(ModedPopup::onAction), ccp(55.f, y),
+                              row.red ? pink() : white());
+                break;
+        }
+    }
+
+    void buildTab(int tab) {
+        auto const& data = moded::tabData(tab);
+        int pages = static_cast<int>(data.pages.size());
+        m_page = std::clamp(m_page, 0, pages - 1);
+
+        this->addHeader(data.header, data.red);
+        auto const& rows = data.pages[m_page];
+        for (size_t r = 0; r < rows.size() && r < 6; ++r) {
+            this->addRow(rows[r], static_cast<int>(r));
+        }
+        this->addFooter(data.footer, data.red);
+        this->addPager(pages);
     }
 
     // --- Labels tab ---------------------------------------------------
     void buildLabelList() {
+        int pages = this->pageCount();
+        m_page = std::clamp(m_page, 0, pages - 1);
+
         this->addHeader("Labels - shown while playing", false);
-        for (int i = 0; i < moded::LABEL_COUNT; ++i) {
-            float y = 56.f - i * 26.f;
+        for (int r = 0; r < moded::LABELS_PER_PAGE; ++r) {
+            int i = m_page * moded::LABELS_PER_PAGE + r;
+            if (i >= moded::LABEL_COUNT) break;
+            float y = rowY(r);
             this->addToggle(moded::LABEL_SETTINGS[i], moded::LABEL_NAMES[i], y);
             this->addPill("Edit", CCSize(56.f, 22.f), edgeColor(), navyColor(), i, menu_selector(ModedPopup::onLabelEdit), ccp(150.f, y));
         }
         this->addFooter("Tap Edit to change position, size, opacity, color and font");
+        this->addPager(pages);
     }
 
     void buildLabelEditor(int i) {
@@ -316,7 +661,8 @@ protected:
 
         this->addPill("< Back", CCSize(60.f, 22.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onLabelBack), ccp(-52.f, 82.f));
         auto title = fmt::format("{} - customize", moded::LABEL_NAMES[i]);
-        this->addLabel(title.c_str(), ccp(85.f, 82.f), 0.38f, false, cyan());
+        auto titleLabel = this->addLabel(title.c_str(), ccp(85.f, 82.f), 0.38f, false, cyan());
+        titleLabel->limitLabelWidth(170.f, 0.38f, 0.1f);
 
         float rows[5] = {56.f, 30.f, 4.f, -22.f, -48.f};
 
@@ -340,9 +686,8 @@ protected:
         this->addPill(moded::FONT_NAMES[s.font], pillSize, edgeColor(), navyColor(), i * 10 + 6, adjust, ccp(110.f, rows[4]));
 
         // live preview in the footer strip
-        static char const* samples[moded::LABEL_COUNT] = {"FPS: 60", "CPS: 8", "Attempt: 12", "98.45%", "12:34"};
         float previewScale = std::min(s.scale, 0.8f);
-        auto preview = this->addLabel(samples[i], ccp(55.f, -82.f), previewScale, false, moded::paletteColor(s.color), s.font);
+        auto preview = this->addLabel(moded::LABEL_SAMPLES[i], ccp(55.f, -82.f), previewScale, false, moded::paletteColor(s.color), s.font);
         preview->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
         preview->limitLabelWidth(250.f, previewScale, 0.1f);
     }
@@ -351,60 +696,19 @@ protected:
     void build() {
         for (int i = 0; i < 6; ++i) this->addTab(i);
 
-        ccColor3B edge = edgeColor();
-        ccColor3B navy = navyColor();
-
-        switch (m_tab) {
-            case 0: // Hacks: can get you banned
-                this->addHeader("Hacks - may get you banned", true);
-                this->addToggle("safe-mode", "Safe Mode", 52.f);
-                this->addToggle("noclip", "Noclip", 22.f, true);
-                this->addToggle("hitboxes", "Show Hitboxes", -8.f, true);
-                this->addToggle("hitbox-trail", "Hitbox Trail", -38.f, true);
-                this->addFooter("Safe Mode: no progress is saved while hacks are on");
-                break;
-
-            case 1: // Decorate: visual only
-                this->addHeader("Decorate - visual changes only", false);
-                this->addToggle("unlock-all", "Unlock All Icons & Colors", 56.f);
-                this->addFooter("Decorate mods only change how things look");
-                break;
-
-            case 2: // Safe: harmless helpers
-                this->addHeader("Safe - harmless helpers", false);
-                this->addToggle("confirm-restart", "Confirm Restart", 56.f);
-                this->addToggle("confirm-exit", "Confirm Exit", 30.f);
-                this->addFooter("Safe mods never put your account at risk");
-                break;
-
-            case 3: // SpeedHack: can get you banned
-                this->addHeader("SpeedHack - may get you banned", true);
-                this->addToggle("speedhack", "Enable SpeedHack", 52.f, true);
-                this->addLabel("Speed multiplier", ccp(55.f, 24.f), 0.4f, false, cyan());
-                this->addPill("-", CCSize(44.f, 28.f), edge, navy, -10, menu_selector(ModedPopup::onSpeedStep), ccp(-15.f, -2.f));
-                m_speedLabel = this->addLabel(speedText().c_str(), ccp(55.f, -2.f), 0.8f, false, white(), 1);
-                this->addPill("+", CCSize(44.f, 28.f), edge, navy, 10, menu_selector(ModedPopup::onSpeedStep), ccp(125.f, -2.f));
-                this->addPill("0.5x", CCSize(52.f, 26.f), edge, navy, 50, menu_selector(ModedPopup::onSpeedPreset), ccp(-38.f, -40.f));
-                this->addPill("1x", CCSize(52.f, 26.f), edge, navy, 100, menu_selector(ModedPopup::onSpeedPreset), ccp(24.f, -40.f));
-                this->addPill("2x", CCSize(52.f, 26.f), edge, navy, 200, menu_selector(ModedPopup::onSpeedPreset), ccp(86.f, -40.f));
-                this->addPill("5x", CCSize(52.f, 26.f), edge, navy, 500, menu_selector(ModedPopup::onSpeedPreset), ccp(148.f, -40.f));
-                this->addFooter("SpeedHack can get your account banned", true);
-                break;
-
-            case 4: // Labels
-                if (m_sub < 0) this->buildLabelList();
-                else this->buildLabelEditor(m_sub);
-                break;
-
-            default: { // Info
-                auto name = fmt::format("Moded {}", Mod::get()->getVersion().toVString());
-                this->addLabel(name.c_str(), ccp(55.f, 56.f), 0.8f, false, white(), 1);
-                this->addLabel("by HoangPhuccGD", ccp(55.f, 26.f), 0.5f, false);
-                this->addPill("Discord", CCSize(130.f, 28.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -8.f));
-                this->addLabel("discord.gg/xppM27hKrt", ccp(55.f, -34.f), 0.4f, false, cyan());
-                this->addFooter("Hacks may get you banned - use them at your own risk", true);
-                break;
-            }
+        if (m_tab <= 3) {
+            this->buildTab(m_tab);
+        } else if (m_tab == 4) {
+            if (m_sub < 0) this->buildLabelList();
+            else this->buildLabelEditor(m_sub);
+        } else {
+            // Info
+            auto name = fmt::format("Moded {}", Mod::get()->getVersion().toVString());
+            this->addLabel(name.c_str(), ccp(55.f, 56.f), 0.8f, false, white(), 1);
+            this->addLabel("by HoangPhuccGD", ccp(55.f, 26.f), 0.5f, false);
+            this->addPill("Discord", CCSize(130.f, 28.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -8.f));
+            this->addLabel("discord.gg/xppM27hKrt", ccp(55.f, -34.f), 0.4f, false, cyan());
+            this->addFooter("Hacks may get you banned - use them at your own risk", true);
         }
     }
 
@@ -416,14 +720,21 @@ protected:
     // --- callbacks ----------------------------------------------------
     void onTab(CCObject* sender) {
         m_tab = static_cast<CCNode*>(sender)->getTag();
+        m_page = 0;
         m_sub = -1;
+        this->rebuildNextFrame();
+    }
+
+    void onPage(CCObject* sender) {
+        int dir = static_cast<CCNode*>(sender)->getTag();
+        int pages = this->pageCount();
+        if (pages > 1) m_page = (m_page + dir + pages) % pages;
         this->rebuildNextFrame();
     }
 
     void onRebuild(float) {
         for (auto node : m_nodes) node->removeFromParent();
         m_nodes.clear();
-        m_speedLabel = nullptr;
         this->build();
     }
 
@@ -433,19 +744,44 @@ protected:
         Mod::get()->setSettingValue<bool>(toggler->getID(), !toggler->isToggled());
     }
 
-    void setSpeed(double value) {
-        value = std::clamp(std::round(value * 100.0) / 100.0, 0.1, 10.0);
-        Mod::get()->setSettingValue<double>("speed", value);
-        if (m_speedLabel) m_speedLabel->setString(speedText().c_str());
+    // the row of a stepper / presets button: tag = row * 10 + something
+    moded::Row const* rowForTag(int tag) const {
+        if (m_tab > 3) return nullptr;
+        auto const& pages = moded::tabData(m_tab).pages;
+        if (m_page < 0 || m_page >= static_cast<int>(pages.size())) return nullptr;
+        auto const& rows = pages[m_page];
+        int index = tag / 10;
+        if (index < 0 || index >= static_cast<int>(rows.size())) return nullptr;
+        return &rows[index];
     }
 
-    void onSpeedStep(CCObject* sender) {
-        double step = static_cast<CCNode*>(sender)->getTag() / 100.0;
-        this->setSpeed(Mod::get()->getSettingValue<double>("speed") + step);
+    // tag = row * 10 + (0: minus, 1: plus)
+    void onStep(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        auto row = this->rowForTag(tag);
+        if (!row) return;
+        double direction = (tag % 10 == 1) ? 1.0 : -1.0;
+        moded::setNum(*row, moded::getNum(*row) + direction * row->step);
+        this->rebuildNextFrame();
     }
 
-    void onSpeedPreset(CCObject* sender) {
-        this->setSpeed(static_cast<CCNode*>(sender)->getTag() / 100.0);
+    // tag = row * 10 + preset index
+    void onPreset(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        auto row = this->rowForTag(tag);
+        int i = tag % 10;
+        if (!row || i < 0 || i >= row->count) return;
+        moded::setNum(*row, row->presets[i]);
+        this->rebuildNextFrame();
+    }
+
+    void onAction(CCObject* sender) {
+        int action = static_cast<CCNode*>(sender)->getTag();
+        if (action == moded::ActDisableHacks) {
+            for (auto id : moded::HACK_IDS) Mod::get()->setSettingValue<bool>(id, false);
+            log::info("Moded: all hacks disabled");
+        }
+        this->rebuildNextFrame();
     }
 
     void onLabelEdit(CCObject* sender) {
@@ -499,6 +835,7 @@ public:
 //   - visible in menus
 //   - hidden (and not clickable) while you are playing a level
 //   - visible again while the game is paused
+// It also applies the FPS Bypass setting every frame (cheap: it only acts when the value changes).
 // ---------------------------------------------------------------------
 class ModedButton : public CCNode {
 protected:
@@ -536,6 +873,7 @@ protected:
     }
 
     void update(float) override {
+        moded::applyFps();
         this->refreshVisibility();
     }
 
@@ -619,7 +957,7 @@ class $modify(ModedPauseLayer, PauseLayer) {
 };
 
 // ---------------------------------------------------------------------
-// Click tracking (CPS label)
+// Click tracking (CPS / Clicks labels) and No Death Effect
 // ---------------------------------------------------------------------
 class $modify(ModedPlayerObject, PlayerObject) {
     bool pushButton(PlayerButton button) {
@@ -631,34 +969,89 @@ class $modify(ModedPlayerObject, PlayerObject) {
         }
         return PlayerObject::pushButton(button);
     }
+
+    void playDeathEffect() {
+        if (moded::on("no-death-effect")) {
+            // no explosion: just hide the icon until the level restarts
+            this->setVisible(false);
+            return;
+        }
+        PlayerObject::playDeathEffect();
+    }
 };
 
 // ---------------------------------------------------------------------
-// Noclip, Show Hitboxes, Hitbox Trail and the corner labels
+// Noclip (+ accuracy, deaths, auto-kill), Show Hitboxes, Hitbox Trail, Rainbow Icon,
+// Auto Practice, Custom Respawn Time, Safe Mode for completions and the corner labels
 // ---------------------------------------------------------------------
 class $modify(ModedPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* labels[moded::LABEL_COUNT] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        CCLabelBMFont* labels[moded::LABEL_COUNT] = {};
         std::string text[moded::LABEL_COUNT];
-        int fontApplied[moded::LABEL_COUNT] = {-1, -1, -1, -1, -1};
+        int fontApplied[moded::LABEL_COUNT];
         std::string fpsText = "FPS: --";
         int frames = 0;
         int attemptCount = 0;
         moded::Clock::time_point last = moded::Clock::now();
+        moded::Clock::time_point sessionStart = moded::Clock::now();
+
+        // noclip stats (per attempt)
+        int totalFrames = 0;
+        int deadFrames = 0;
+        int deaths = 0;
+        bool hitThisFrame = false;
+        bool wasHit = false;
+        float best = 0.f;
+
+        // respawn time / safe mode for completions
+        bool respawnQueued = false;
+        bool autoKilling = false;
+        bool forcedTest = false;
+        bool originalTest = false;
 
         CCDrawNode* hitboxNode = nullptr;
         std::deque<CCRect> trail;
+
+        Fields() {
+            for (auto& font : fontApplied) font = -1;
+        }
     };
+
+    void setupHasCompleted() {
+        PlayLayer::setupHasCompleted();
+        moded::totalClicks() = 0;
+        moded::clicks().clear();
+
+        if (moded::on("auto-practice") && !m_isPracticeMode) {
+            this->togglePracticeMode(true);
+        }
+    }
 
     void resetLevel() {
         PlayLayer::resetLevel();
-        m_fields->attemptCount++;
-        m_fields->trail.clear();
+        auto f = m_fields.self();
+        f->attemptCount++;
+        f->trail.clear();
+        f->totalFrames = 0;
+        f->deadFrames = 0;
+        f->deaths = 0;
+        f->hitThisFrame = false;
+        f->wasHit = false;
+        f->respawnQueued = false;
+
+        // Safe Mode switched this run to "test mode": give the real value back for the next run
+        if (f->forcedTest) {
+            m_isTestMode = f->originalTest;
+            f->forcedTest = false;
+        }
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
+        auto f = m_fields.self();
+
         // The anti-cheat spike always kills, so a level's self-destruct still works.
         if (moded::on("noclip") && object != m_anticheatSpike) {
+            f->hitThisFrame = true;
             static bool logged = false;
             if (!logged) {
                 logged = true;
@@ -666,19 +1059,87 @@ class $modify(ModedPlayLayer, PlayLayer) {
             }
             return;
         }
+
         PlayLayer::destroyPlayer(player, object);
+
+        // Custom Respawn Time: replace the game's restart delay with our own
+        if (moded::on("respawn-custom") && !f->respawnQueued && player && player->m_isDead && (object != m_anticheatSpike || f->autoKilling)) {
+            float delay = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("respawn-time")), 0.f, 2.f);
+            f->respawnQueued = true;
+            this->stopActionByTag(0x10);
+            auto action = CCSequence::create(
+                CCDelayTime::create(delay),
+                CCCallFunc::create(this, callfunc_selector(PlayLayer::delayedResetLevel)),
+                nullptr
+            );
+            action->setTag(0x10);
+            this->runAction(action);
+        }
+    }
+
+    // Safe Mode: a level completed with hacks on is not saved or submitted
+    void levelComplete() {
+        if (moded::on("safe-mode") && moded::cheating()) {
+            auto f = m_fields.self();
+            if (!f->forcedTest) {
+                f->originalTest = m_isTestMode;
+                f->forcedTest = true;
+            }
+            m_isTestMode = true;
+            log::info("Moded Safe Mode: completion not saved");
+        }
+        PlayLayer::levelComplete();
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
+        this->updateModedNoclip();
         this->updateModedHitboxes();
+        this->updateModedRainbow();
         this->updateModedLabels();
+    }
+
+    // --- Noclip accuracy / deaths / auto-kill ---
+    float modedAccuracy() {
+        auto f = m_fields.self();
+        if (f->totalFrames <= 0) return 100.f;
+        return 100.f * (1.f - static_cast<float>(f->deadFrames) / static_cast<float>(f->totalFrames));
+    }
+
+    void updateModedNoclip() {
+        auto f = m_fields.self();
+        bool hit = f->hitThisFrame;
+        f->hitThisFrame = false;
+
+        if (!moded::on("noclip")) {
+            f->wasHit = false;
+            return;
+        }
+        if (!m_player1 || m_player1->m_isDead) return;
+
+        f->totalFrames++;
+        if (hit) {
+            f->deadFrames++;
+            if (!f->wasHit) f->deaths++;
+        }
+        f->wasHit = hit;
+
+        // Auto-Kill: die when the accuracy of this attempt drops below the limit
+        if (moded::on("noclip-autokill") && f->totalFrames >= 60) {
+            float limit = static_cast<float>(Mod::get()->getSettingValue<double>("noclip-autokill-percent"));
+            if (this->modedAccuracy() < limit) {
+                f->autoKilling = true;
+                this->destroyPlayer(m_player1, m_anticheatSpike);
+                f->autoKilling = false;
+            }
+        }
     }
 
     // --- Show Hitboxes / Hitbox Trail: drawn by Moded itself (not by the game's debug draw) ---
     void updateModedHitboxes() {
         auto f = m_fields.self();
-        bool boxes = moded::on("hitboxes");
+        bool dead = m_player1 && m_player1->m_isDead;
+        bool boxes = moded::on("hitboxes") || (moded::on("hitboxes-on-death") && dead);
         bool trail = moded::on("hitbox-trail");
 
         if (!boxes && !trail) {
@@ -761,6 +1222,23 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
     }
 
+    // --- Rainbow Icon: cycles the icon colors through the whole spectrum ---
+    void updateModedRainbow() {
+        if (!moded::on("rainbow-icon")) return;
+
+        double speedValue = Mod::get()->getSettingValue<double>("rainbow-speed");
+        double t = std::chrono::duration<double>(moded::Clock::now() - moded::startTime()).count();
+        float hue = static_cast<float>(std::fmod(t * 120.0 * speedValue, 360.0));
+        auto first = moded::hsv(hue);
+        auto second = moded::hsv(hue + 120.f);
+
+        for (auto player : {m_player1, m_player2}) {
+            if (!player) continue;
+            player->setColor(first);
+            player->setSecondColor(second);
+        }
+    }
+
     // --- corner labels (created the first time they are needed) ---
     void ensureLabels() {
         if (m_fields->labels[0] || !m_uiLayer) return;
@@ -773,6 +1251,31 @@ class $modify(ModedPlayLayer, PlayLayer) {
             m_fields->fontApplied[i] = font;
         }
         log::info("Moded: corner labels created");
+    }
+
+    std::string modedLabelText(int i, float percent) {
+        auto f = m_fields.self();
+        switch (i) {
+            case 0: return f->fpsText;
+            case 1: return fmt::format("CPS: {}", moded::cps());
+            case 2: return fmt::format("Attempt: {}", std::max(1, f->attemptCount));
+            case 3: return fmt::format("{:.2f}%", percent);
+            case 4: {
+                std::time_t t = std::time(nullptr);
+                std::tm const* lt = std::localtime(&t);
+                return lt ? fmt::format("{:02}:{:02}", lt->tm_hour, lt->tm_min) : std::string("--:--");
+            }
+            case 5: return fmt::format("Accuracy: {:.2f}%", this->modedAccuracy());
+            case 6: return fmt::format("Deaths: {}", f->deaths);
+            case 7: return fmt::format("Clicks: {}", moded::totalClicks());
+            case 8: {
+                int total = static_cast<int>(std::chrono::duration<double>(moded::Clock::now() - f->sessionStart).count());
+                int h = total / 3600, m = (total / 60) % 60, s = total % 60;
+                return h > 0 ? fmt::format("Time: {}:{:02}:{:02}", h, m, s) : fmt::format("Time: {:02}:{:02}", m, s);
+            }
+            case 9: return fmt::format("Best: {:.1f}%", f->best);
+            default: return m_level ? std::string(m_level->m_levelName) : std::string();
+        }
     }
 
     void updateModedLabels() {
@@ -790,17 +1293,8 @@ class $modify(ModedPlayLayer, PlayLayer) {
             f->last = now;
         }
 
-        std::time_t t = std::time(nullptr);
-        std::tm const* lt = std::localtime(&t);
-        std::string clock = lt ? fmt::format("{:02}:{:02}", lt->tm_hour, lt->tm_min) : std::string("--:--");
-
-        std::string texts[moded::LABEL_COUNT] = {
-            f->fpsText,
-            fmt::format("CPS: {}", moded::cps()),
-            fmt::format("Attempt: {}", std::max(1, f->attemptCount)),
-            fmt::format("{:.2f}%", this->getCurrentPercent()),
-            clock,
-        };
+        float percent = this->getCurrentPercent();
+        f->best = std::max(f->best, percent);
 
         auto win = CCDirector::get()->getWinSize();
         float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
@@ -820,9 +1314,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 f->text[i].clear();
             }
 
-            if (f->text[i] != texts[i]) {
-                f->text[i] = texts[i];
-                label->setString(texts[i].c_str());
+            auto text = this->modedLabelText(i, percent);
+            if (f->text[i] != text) {
+                f->text[i] = text;
+                label->setString(text.c_str());
             }
 
             bool right = (s.corner == 1 || s.corner == 3);
@@ -844,7 +1339,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
 };
 
 // ---------------------------------------------------------------------
-// SpeedHack
+// SpeedHack (+ audio pitch)
 // ---------------------------------------------------------------------
 class $modify(ModedScheduler, CCScheduler) {
     void update(float dt) {
@@ -856,6 +1351,7 @@ class $modify(ModedScheduler, CCScheduler) {
                 log::info("Moded: SpeedHack active ({}x)", speed);
             }
         }
+        moded::updateAudioPitch(speed);
         CCScheduler::update(dt * speed);
     }
 };
