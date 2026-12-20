@@ -11,7 +11,7 @@ QoL and mega-hack toolkit for **Geometry Dash**, built with [Geode](https://geod
 
 ## Moded panel
 
-Tap the round `>_` button (left side of the screen) to open the panel.
+Tap the round `>_` button (left side of the screen) to open the panel. The button is hidden while you play a level and shows again when you pause.
 
 | Tab | Color | Content |
 |---|---|---|
@@ -19,7 +19,7 @@ Tap the round `>_` button (left side of the screen) to open the panel.
 | Decorate | normal | Unlock All Icons & Colors (visual only) |
 | Safe | normal | Nothing yet (more safe mods coming soon) |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.5x, 1x, 2x, 5x) |
-| Labels | normal | FPS, CPS and Attempt labels shown in the top-left corner while playing |
+| Labels | normal | FPS, CPS and Attempt labels. Tap *Edit* to change corner, size, opacity and color |
 | Info | normal | Version, developer and Discord link |
 
 Red tabs contain features that may get you banned. Use them at your own risk.
@@ -37,7 +37,7 @@ Everything is off by default, and the same options are also available in the Geo
 On startup Moded writes to the Geode log:
 
 ```
-Moded v1.4.0 by HoangPhuccGD loaded
+Moded v1.5.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

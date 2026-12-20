@@ -2,7 +2,7 @@
 
 QoL and mega-hack toolkit for Geometry Dash, made by **HoangPhuccGD**.
 
-Tap the round button with your in-game icon to open the Moded panel.
+Tap the round `>_` button to open the Moded panel. It hides while you play and shows when the game is paused.
 
 ## Tabs
 
@@ -10,7 +10,7 @@ Tap the round button with your in-game icon to open the Moded panel.
 - **Decorate** - Unlock All Icons & Colors. Visual only.
 - **Safe** - harmless helpers (more coming soon).
 - **SpeedHack** (red) - speed multiplier with presets. May get you banned.
-- **Labels** - FPS, CPS and Attempt counters in the corner of the screen.
+- **Labels** - FPS, CPS and Attempt counters. Choose the corner, size, opacity and color of each one.
 - **Info** - version and community link.
 
 Safe Mode is on by default: level progress is not saved while Noclip, Show Hitboxes or SpeedHack is active.

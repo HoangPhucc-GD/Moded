@@ -4,6 +4,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/CCDirector.hpp>
 #include <Geode/modify/CCScheduler.hpp>
@@ -14,6 +15,7 @@
 #include <chrono>
 #include <cmath>
 #include <deque>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -30,6 +32,7 @@ namespace moded {
         return static_cast<float>(Mod::get()->getSettingValue<double>("speed"));
     }
 
+    // Anything that Safe Mode treats as a hack
     inline bool cheating() {
         return on("noclip") || on("hitboxes") || speed() != 1.f;
     }
@@ -54,9 +57,61 @@ namespace moded {
         }
         return static_cast<int>(data.size());
     }
+
+    // --- corner labels (FPS / CPS / Attempt) and how they look ---
+    inline constexpr char const* LABEL_IDS[3] = {"fps", "cps", "attempt"};
+    inline constexpr char const* LABEL_NAMES[3] = {"FPS counter", "CPS counter", "Attempt counter"};
+    inline constexpr char const* LABEL_SETTINGS[3] = {"show-fps", "show-cps", "show-attempt"};
+    inline constexpr char const* CORNER_NAMES[4] = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
+    inline constexpr char const* COLOR_NAMES[8] = {"White", "Cyan", "Pink", "Green", "Yellow", "Orange", "Purple", "Red"};
+
+    inline ccColor3B paletteColor(int i) {
+        static ccColor3B const palette[8] = {
+            ccc3(255, 255, 255), ccc3(110, 235, 255), ccc3(255, 85, 165), ccc3(110, 255, 140),
+            ccc3(255, 225, 90), ccc3(255, 160, 60), ccc3(190, 120, 255), ccc3(255, 70, 70),
+        };
+        return palette[((i % 8) + 8) % 8];
+    }
+
+    struct LabelStyle {
+        int corner = 0;      // 0 TL, 1 TR, 2 BL, 3 BR
+        float scale = 0.4f;
+        int opacity = 70;    // percent
+        int color = 0;       // palette index
+    };
+
+    inline LabelStyle& style(int i) {
+        static LabelStyle styles[3];
+        return styles[i];
+    }
+
+    inline std::string styleKey(int i, char const* what) {
+        return fmt::format("label-{}-{}", LABEL_IDS[i], what);
+    }
+
+    inline void loadStyles() {
+        auto mod = Mod::get();
+        for (int i = 0; i < 3; ++i) {
+            auto& s = style(i);
+            s.corner = std::clamp(mod->getSavedValue<int>(styleKey(i, "corner"), 0), 0, 3);
+            s.scale = std::clamp(static_cast<float>(mod->getSavedValue<double>(styleKey(i, "scale"), 0.4)), 0.2f, 1.0f);
+            s.opacity = std::clamp(mod->getSavedValue<int>(styleKey(i, "opacity"), 70), 10, 100);
+            s.color = std::clamp(mod->getSavedValue<int>(styleKey(i, "color"), 0), 0, 7);
+        }
+    }
+
+    inline void saveStyle(int i) {
+        auto mod = Mod::get();
+        auto& s = style(i);
+        mod->setSavedValue<int>(styleKey(i, "corner"), s.corner);
+        mod->setSavedValue<double>(styleKey(i, "scale"), static_cast<double>(s.scale));
+        mod->setSavedValue<int>(styleKey(i, "opacity"), s.opacity);
+        mod->setSavedValue<int>(styleKey(i, "color"), s.color);
+    }
 }
 
 $on_mod(Loaded) {
+    moded::loadStyles();
     log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
     log::info("Join the community: {}", moded::DISCORD);
 }
@@ -84,12 +139,15 @@ protected:
     };
 
     int m_tab = 0;
+    int m_sub = -1;  // Labels tab: -1 = list, 0..2 = editing that label
     std::vector<CCNode*> m_nodes;
     CCLabelBMFont* m_speedLabel = nullptr;
 
     static ccColor3B pink() { return ccc3(255, 85, 165); }
     static ccColor3B cyan() { return ccc3(110, 235, 255); }
     static ccColor3B white() { return ccc3(255, 255, 255); }
+    static ccColor3B edgeColor() { return ccc3(0, 215, 255); }
+    static ccColor3B navyColor() { return ccc3(8, 20, 62); }
 
     static CCSprite* sprite(char const* name) {
         return CCSprite::create(fmt::format("{}/{}", Mod::get()->getID(), name).c_str());
@@ -145,7 +203,7 @@ protected:
     }
 
     // Small neon-outlined button with centered text
-    CCMenuItemSpriteExtra* addPill(char const* text, CCSize size, ccColor3B edge, ccColor3B fill, int tag, SEL_MenuHandler cb, CCPoint offset) {
+    CCMenuItemSpriteExtra* addPill(char const* text, CCSize size, ccColor3B edge, ccColor3B fill, int tag, SEL_MenuHandler cb, CCPoint offset, ccColor3B textColor = ccc3(255, 255, 255)) {
         auto node = CCNode::create();
         node->setContentSize(size);
         CCPoint center = {size.width / 2, size.height / 2};
@@ -163,6 +221,7 @@ protected:
         layer(CCSize(size.width - 3.f, size.height - 3.f), fill, 255);  // fill
 
         auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+        label->setColor(textColor);
         label->setScale(0.5f);
         label->limitLabelWidth(size.width - 12.f, 0.5f, 0.1f);
         label->setPosition(center);
@@ -186,7 +245,7 @@ protected:
         auto back = sprite(file);
         if (!back) {
             // plain fallback
-            ccColor3B edge = red ? ccc3(255, 70, 190) : ccc3(0, 215, 255);
+            ccColor3B edge = red ? ccc3(255, 70, 190) : edgeColor();
             ccColor3B fill = selected ? (red ? ccc3(150, 45, 210) : ccc3(20, 100, 200)) : ccc3(10, 18, 55);
             this->addPill(TABS[i].name, CCSize(100.f, 28.f), edge, fill, i, menu_selector(ModedPopup::onTab), offset);
             return;
@@ -226,12 +285,58 @@ protected:
         return fmt::format("{:.2f}x", Mod::get()->getSettingValue<double>("speed"));
     }
 
+    // --- Labels tab ---------------------------------------------------
+    void buildLabelList() {
+        this->addHeader("Labels - shown in the corner", false);
+        for (int i = 0; i < 3; ++i) {
+            float y = 52.f - i * 32.f;
+            this->addToggle(moded::LABEL_SETTINGS[i], moded::LABEL_NAMES[i], y);
+            this->addPill("Edit", CCSize(56.f, 24.f), edgeColor(), navyColor(), i, menu_selector(ModedPopup::onLabelEdit), ccp(150.f, y));
+        }
+        this->addFooter("Tap Edit to change position, size, opacity and color");
+    }
+
+    void buildLabelEditor(int i) {
+        auto& s = moded::style(i);
+        auto adjust = menu_selector(ModedPopup::onLabelAdjust);
+
+        this->addPill("< Back", CCSize(60.f, 22.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onLabelBack), ccp(-52.f, 82.f));
+        auto title = fmt::format("{} - customize", moded::LABEL_NAMES[i]);
+        this->addLabel(title.c_str(), ccp(85.f, 82.f), 0.38f, false, cyan());
+
+        float rows[4] = {54.f, 26.f, -2.f, -30.f};
+
+        this->addLabel("Position", ccp(-85.f, rows[0]), 0.45f, true);
+        this->addPill(moded::CORNER_NAMES[s.corner], CCSize(110.f, 24.f), edgeColor(), navyColor(), i * 10 + 4, adjust, ccp(110.f, rows[0]));
+
+        this->addLabel("Size", ccp(-85.f, rows[1]), 0.45f, true);
+        this->addPill("-", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 0, adjust, ccp(70.f, rows[1]));
+        this->addLabel(fmt::format("{:.2f}", s.scale).c_str(), ccp(110.f, rows[1]), 0.55f, false, white(), "goldFont.fnt");
+        this->addPill("+", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 1, adjust, ccp(150.f, rows[1]));
+
+        this->addLabel("Opacity", ccp(-85.f, rows[2]), 0.45f, true);
+        this->addPill("-", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 2, adjust, ccp(70.f, rows[2]));
+        this->addLabel(fmt::format("{}%", s.opacity).c_str(), ccp(110.f, rows[2]), 0.55f, false, white(), "goldFont.fnt");
+        this->addPill("+", CCSize(34.f, 24.f), edgeColor(), navyColor(), i * 10 + 3, adjust, ccp(150.f, rows[2]));
+
+        this->addLabel("Color", ccp(-85.f, rows[3]), 0.45f, true);
+        this->addPill(moded::COLOR_NAMES[s.color], CCSize(110.f, 24.f), edgeColor(), navyColor(), i * 10 + 5, adjust, ccp(110.f, rows[3]), moded::paletteColor(s.color));
+
+        // live preview
+        static char const* samples[3] = {"FPS: 60", "CPS: 8", "Attempt: 12"};
+        auto preview = this->addLabel(samples[i], ccp(80.f, -52.f), s.scale, false, moded::paletteColor(s.color));
+        preview->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
+        preview->limitLabelWidth(240.f, s.scale, 0.1f);
+
+        this->addFooter("Changes apply to the next level you play");
+    }
+
     // --- building -----------------------------------------------------
     void build() {
         for (int i = 0; i < 6; ++i) this->addTab(i);
 
-        ccColor3B edge = ccc3(0, 215, 255);
-        ccColor3B navy = ccc3(8, 20, 62);
+        ccColor3B edge = edgeColor();
+        ccColor3B navy = navyColor();
 
         switch (m_tab) {
             case 0: // Hacks: can get you banned
@@ -268,12 +373,9 @@ protected:
                 this->addFooter("SpeedHack can get your account banned", true);
                 break;
 
-            case 4: // Labels: shown in the corner while playing
-                this->addHeader("Labels - shown in the corner", false);
-                this->addToggle("show-fps", "FPS counter", 52.f);
-                this->addToggle("show-cps", "CPS counter", 20.f);
-                this->addToggle("show-attempt", "Attempt counter", -12.f);
-                this->addFooter("Labels only show info while you play");
+            case 4: // Labels
+                if (m_sub < 0) this->buildLabelList();
+                else this->buildLabelEditor(m_sub);
                 break;
 
             default: { // Info
@@ -288,11 +390,16 @@ protected:
         }
     }
 
+    void rebuildNextFrame() {
+        // never delete the button that is being pressed: rebuild on the next frame
+        this->scheduleOnce(schedule_selector(ModedPopup::onRebuild), 0.f);
+    }
+
     // --- callbacks ----------------------------------------------------
     void onTab(CCObject* sender) {
         m_tab = static_cast<CCNode*>(sender)->getTag();
-        // rebuild on the next frame so we never delete the button that is being pressed
-        this->scheduleOnce(schedule_selector(ModedPopup::onRebuild), 0.f);
+        m_sub = -1;
+        this->rebuildNextFrame();
     }
 
     void onRebuild(float) {
@@ -323,6 +430,35 @@ protected:
         this->setSpeed(static_cast<CCNode*>(sender)->getTag() / 100.0);
     }
 
+    void onLabelEdit(CCObject* sender) {
+        m_sub = static_cast<CCNode*>(sender)->getTag();
+        this->rebuildNextFrame();
+    }
+
+    void onLabelBack(CCObject*) {
+        m_sub = -1;
+        this->rebuildNextFrame();
+    }
+
+    // tag = label * 10 + action: 0 size-, 1 size+, 2 opacity-, 3 opacity+, 4 corner, 5 color
+    void onLabelAdjust(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        int i = std::clamp(tag / 10, 0, 2);
+        auto& s = moded::style(i);
+
+        switch (tag % 10) {
+            case 0: s.scale = std::clamp(std::round((s.scale - 0.05f) * 20.f) / 20.f, 0.2f, 1.0f); break;
+            case 1: s.scale = std::clamp(std::round((s.scale + 0.05f) * 20.f) / 20.f, 0.2f, 1.0f); break;
+            case 2: s.opacity = std::clamp(s.opacity - 10, 10, 100); break;
+            case 3: s.opacity = std::clamp(s.opacity + 10, 10, 100); break;
+            case 4: s.corner = (s.corner + 1) % 4; break;
+            case 5: s.color = (s.color + 1) % 8; break;
+            default: break;
+        }
+        moded::saveStyle(i);
+        this->rebuildNextFrame();
+    }
+
     void onDiscord(CCObject*) {
         CCApplication::sharedApplication()->openURL(moded::DISCORD);
     }
@@ -340,10 +476,15 @@ public:
 };
 
 // ---------------------------------------------------------------------
-// Floating round button (same startup logic as v1.2.1)
+// Floating round button
+//   - visible in menus
+//   - hidden (and not clickable) while you are playing a level
+//   - visible again while the game is paused
 // ---------------------------------------------------------------------
 class ModedButton : public CCNode {
 protected:
+    CCMenu* m_menu = nullptr;
+
     bool init() {
         if (!CCNode::init()) return false;
 
@@ -354,11 +495,40 @@ protected:
         auto item = CCMenuItemSpriteExtra::create(circle, this, menu_selector(ModedButton::onOpen));
         item->setPosition({30.f, win.height * 0.6f});
 
-        auto menu = CCMenu::create();
-        menu->setPosition({0.f, 0.f});
-        menu->addChild(item);
-        this->addChild(menu);
+        m_menu = CCMenu::create();
+        m_menu->setPosition({0.f, 0.f});
+        m_menu->addChild(item);
+        this->addChild(m_menu);
         return true;
+    }
+
+    // the director removes the button from old scenes (which stops its scheduled update),
+    // so the update is scheduled again every time it enters a scene
+    void onEnter() override {
+        CCNode::onEnter();
+        this->scheduleUpdate();
+        this->refreshVisibility();
+    }
+
+    void update(float) override {
+        this->refreshVisibility();
+    }
+
+    void refreshVisibility() {
+        if (!m_menu) return;
+
+        bool show = true;
+        if (PlayLayer::get() || LevelEditorLayer::get()) {
+            // in a level: only while the pause menu is open
+            auto scene = CCDirector::get()->getRunningScene();
+            show = scene && (scene->getChildByType<PauseLayer>(0) != nullptr ||
+                             scene->getChildByType<EditorPauseLayer>(0) != nullptr);
+        }
+
+        if (m_menu->isVisible() != show) {
+            m_menu->setVisible(show);
+            m_menu->setEnabled(show);
+        }
     }
 
     void onOpen(CCObject*) {
@@ -414,34 +584,37 @@ class $modify(ModedPlayerObject, PlayerObject) {
 };
 
 // ---------------------------------------------------------------------
+// Show Hitboxes (draw call): make sure the game draws them while the hack is on
+// ---------------------------------------------------------------------
+class $modify(ModedBaseLayer, GJBaseGameLayer) {
+    void updateDebugDraw() {
+        if (!moded::on("hitboxes")) {
+            GJBaseGameLayer::updateDebugDraw();
+            return;
+        }
+
+        m_isDebugDrawEnabled = true;
+        auto gm = GameManager::get();
+        bool old = gm->getGameVariable("0166");
+        gm->setGameVariable("0166", true);
+        GJBaseGameLayer::updateDebugDraw();
+        gm->setGameVariable("0166", old);
+    }
+};
+
+// ---------------------------------------------------------------------
 // Noclip + Show Hitboxes + corner labels (FPS / CPS / Attempt)
 // ---------------------------------------------------------------------
 class $modify(ModedPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* fps = nullptr;
-        CCLabelBMFont* cps = nullptr;
-        CCLabelBMFont* attempt = nullptr;
+        CCLabelBMFont* labels[3] = {nullptr, nullptr, nullptr};
+        std::string text[3];
+        std::string fpsText = "FPS: --";
         int frames = 0;
         int attemptCount = 0;
+        bool hitboxesOn = false;
         moded::Clock::time_point last = moded::Clock::now();
     };
-
-    void setupHasCompleted() {
-        PlayLayer::setupHasCompleted();
-
-        auto make = [this]() {
-            auto label = CCLabelBMFont::create("", "bigFont.fnt");
-            label->setScale(0.4f);
-            label->setAnchorPoint({0.f, 0.5f});
-            label->setOpacity(170);
-            label->setVisible(false);
-            m_uiLayer->addChild(label, 100);
-            return label;
-        };
-        m_fields->fps = make();
-        m_fields->cps = make();
-        m_fields->attempt = make();
-    }
 
     void resetLevel() {
         PlayLayer::resetLevel();
@@ -451,6 +624,11 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void destroyPlayer(PlayerObject* player, GameObject* object) {
         // Keep the anti-cheat spike deadly so the level's self-destruct still works.
         if (moded::on("noclip") && object != m_anticheatSpike) {
+            static bool logged = false;
+            if (!logged) {
+                logged = true;
+                log::info("Moded: Noclip blocked a death");
+            }
             return;
         }
         PlayLayer::destroyPlayer(player, object);
@@ -459,42 +637,86 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
 
+        // Show Hitboxes: the game only draws them when its debug draw flag is on
         if (moded::on("hitboxes")) {
+            if (!m_fields->hitboxesOn) {
+                m_fields->hitboxesOn = true;
+                log::info("Moded: Show Hitboxes active");
+            }
             m_isDebugDrawEnabled = true;
             this->updateDebugDraw();
+        } else if (m_fields->hitboxesOn) {
+            m_fields->hitboxesOn = false;
+            m_isDebugDrawEnabled = false;
+            this->updateDebugDraw();
         }
+
         this->updateModedLabels();
     }
 
+    // the labels are created the first time they are needed
+    void ensureLabels() {
+        if (m_fields->labels[0] || !m_uiLayer) return;
+        for (int i = 0; i < 3; ++i) {
+            auto label = CCLabelBMFont::create("", "bigFont.fnt");
+            label->setVisible(false);
+            m_uiLayer->addChild(label, 100);
+            m_fields->labels[i] = label;
+        }
+        log::info("Moded: corner labels created");
+    }
+
     void updateModedLabels() {
+        this->ensureLabels();
         auto f = m_fields.self();
+        if (!f->labels[0]) return;
 
         // FPS is measured in real time, so it stays correct with SpeedHack
         f->frames++;
         auto now = moded::Clock::now();
         double elapsed = std::chrono::duration<double>(now - f->last).count();
         if (elapsed >= 0.5) {
-            int fps = static_cast<int>(std::round(f->frames / elapsed));
-            if (f->fps) f->fps->setString(fmt::format("FPS: {}", fps).c_str());
+            f->fpsText = fmt::format("FPS: {}", static_cast<int>(std::round(f->frames / elapsed)));
             f->frames = 0;
             f->last = now;
         }
-        if (f->cps) f->cps->setString(fmt::format("CPS: {}", moded::cps()).c_str());
-        if (f->attempt) f->attempt->setString(fmt::format("Attempt: {}", f->attemptCount).c_str());
 
-        // stack the enabled labels in the top-left corner
-        float y = CCDirector::get()->getWinSize().height - 12.f;
-        auto put = [&](CCLabelBMFont* label, bool show) {
-            if (!label) return;
-            label->setVisible(show);
-            if (show) {
-                label->setPosition({8.f, y});
-                y -= 14.f;
-            }
+        std::string texts[3] = {
+            f->fpsText,
+            fmt::format("CPS: {}", moded::cps()),
+            fmt::format("Attempt: {}", std::max(1, f->attemptCount)),
         };
-        put(f->fps, moded::on("show-fps"));
-        put(f->cps, moded::on("show-cps"));
-        put(f->attempt, moded::on("show-attempt"));
+
+        auto win = CCDirector::get()->getWinSize();
+        float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
+
+        for (int i = 0; i < 3; ++i) {
+            auto label = f->labels[i];
+            bool show = moded::on(moded::LABEL_SETTINGS[i]);
+            label->setVisible(show);
+            if (!show) continue;
+
+            if (f->text[i] != texts[i]) {
+                f->text[i] = texts[i];
+                label->setString(texts[i].c_str());
+            }
+
+            auto const& s = moded::style(i);
+            bool right = (s.corner == 1 || s.corner == 3);
+            bool top = (s.corner == 0 || s.corner == 1);
+            float lineHeight = 36.f * s.scale;
+
+            label->setScale(s.scale);
+            label->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
+            label->setColor(moded::paletteColor(s.color));
+            label->setAnchorPoint({right ? 1.f : 0.f, 0.5f});
+
+            float x = right ? win.width - 8.f : 8.f;
+            float y = top ? win.height - 8.f - stacked[s.corner] - lineHeight / 2
+                          : 8.f + stacked[s.corner] + lineHeight / 2;
+            label->setPosition({x, y});
+            stacked[s.corner] += lineHeight + 2.f;
+        }
     }
 };
 
@@ -503,7 +725,15 @@ class $modify(ModedPlayLayer, PlayLayer) {
 // ---------------------------------------------------------------------
 class $modify(ModedScheduler, CCScheduler) {
     void update(float dt) {
-        CCScheduler::update(dt * moded::speed());
+        float speed = moded::speed();
+        if (speed != 1.f) {
+            static bool logged = false;
+            if (!logged) {
+                logged = true;
+                log::info("Moded: SpeedHack active ({}x)", speed);
+            }
+        }
+        CCScheduler::update(dt * speed);
     }
 };
 

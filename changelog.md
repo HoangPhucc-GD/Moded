@@ -1,5 +1,13 @@
 # Moded Changelog
 
+## v1.5.0
+
+- The floating button is now hidden (and cannot be tapped) while you play a level or use the editor, and shows up again when the game is paused
+- **Label customization like QOL Mod**: in the Labels tab tap *Edit* on a label to change its corner (top/bottom, left/right), size, opacity and color, with a live preview. Labels in the same corner stack neatly
+- Corner labels are created on demand, so they no longer depend on a level setup callback
+- Show Hitboxes now also forces the game's hitbox draw variable while the hack is on, and switches it off cleanly when the hack is turned off
+- Added log lines the first time Noclip, SpeedHack, Show Hitboxes and the labels do something (easier to debug)
+
 ## v1.4.0
 
 - New neon look for the Moded panel: glowing blue-purple frame, title plate, glowing tabs and a dark content panel with a footer note on every page
