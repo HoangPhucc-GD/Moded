@@ -35,7 +35,7 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("no-spikes") || on("hitboxes") || speed() != 1.f;
+        return on("noclip") || on("hitboxes") || speed() != 1.f;
     }
 
     // --- click tracking for the CPS label ---
@@ -357,11 +357,10 @@ protected:
         switch (m_tab) {
             case 0: // Hacks: can get you banned
                 this->addHeader("Hacks - may get you banned", true);
-                this->addToggle("safe-mode", "Safe Mode", 56.f);
-                this->addToggle("noclip", "Noclip", 30.f, true);
-                this->addToggle("no-spikes", "No Spikes", 4.f, true);
-                this->addToggle("hitboxes", "Show Hitboxes", -22.f, true);
-                this->addToggle("hitbox-trail", "Hitbox Trail", -48.f, true);
+                this->addToggle("safe-mode", "Safe Mode", 52.f);
+                this->addToggle("noclip", "Noclip", 22.f, true);
+                this->addToggle("hitboxes", "Show Hitboxes", -8.f, true);
+                this->addToggle("hitbox-trail", "Hitbox Trail", -38.f, true);
                 this->addFooter("Safe Mode: no progress is saved while hacks are on");
                 break;
 
@@ -509,11 +508,17 @@ protected:
         if (!CCNode::init()) return false;
 
         auto win = CCDirector::get()->getWinSize();
-        auto label = CCLabelBMFont::create(">_", "bigFont.fnt");
-        label->setScale(0.6f);
-        auto circle = CircleButtonSprite::create(label, CircleBaseColor::Green, CircleBaseSize::Small);
-        auto item = CCMenuItemSpriteExtra::create(circle, this, menu_selector(ModedButton::onOpen));
-        item->setPosition({30.f, win.height * 0.6f});
+
+        // the Moded logo; if the sprite is missing the old round ">_" button is used
+        CCNode* look = CCSprite::create(fmt::format("{}/moded-button.png", Mod::get()->getID()).c_str());
+        if (!look) {
+            auto label = CCLabelBMFont::create(">_", "bigFont.fnt");
+            label->setScale(0.6f);
+            look = CircleButtonSprite::create(label, CircleBaseColor::Green, CircleBaseSize::Small);
+        }
+
+        auto item = CCMenuItemSpriteExtra::create(look, this, menu_selector(ModedButton::onOpen));
+        item->setPosition({32.f, win.height * 0.6f});
 
         m_menu = CCMenu::create();
         m_menu->setPosition({0.f, 0.f});
@@ -629,7 +634,7 @@ class $modify(ModedPlayerObject, PlayerObject) {
 };
 
 // ---------------------------------------------------------------------
-// Noclip, No Spikes, Show Hitboxes, Hitbox Trail and the corner labels
+// Noclip, Show Hitboxes, Hitbox Trail and the corner labels
 // ---------------------------------------------------------------------
 class $modify(ModedPlayLayer, PlayLayer) {
     struct Fields {
@@ -653,17 +658,13 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
         // The anti-cheat spike always kills, so a level's self-destruct still works.
-        if (object != m_anticheatSpike) {
-            bool block = moded::on("noclip") ||
-                (moded::on("no-spikes") && object && object->m_objectType == GameObjectType::Hazard);
-            if (block) {
-                static bool logged = false;
-                if (!logged) {
-                    logged = true;
-                    log::info("Moded: Noclip / No Spikes blocked a death");
-                }
-                return;
+        if (moded::on("noclip") && object != m_anticheatSpike) {
+            static bool logged = false;
+            if (!logged) {
+                logged = true;
+                log::info("Moded: Noclip blocked a death");
             }
+            return;
         }
         PlayLayer::destroyPlayer(player, object);
     }
@@ -700,20 +701,30 @@ class $modify(ModedPlayLayer, PlayLayer) {
         node->setVisible(true);
         node->clear();
 
-        auto drawRect = [node](CCRect const& r, ccColor4F border, float fillAlpha) {
+        auto drawRect = [node](CCRect const& r, ccColor4F border, float fillAlpha, float width) {
             CCPoint pts[4] = {
                 ccp(r.getMinX(), r.getMinY()), ccp(r.getMaxX(), r.getMinY()),
                 ccp(r.getMaxX(), r.getMaxY()), ccp(r.getMinX(), r.getMaxY()),
             };
-            node->drawPolygon(pts, 4, ccc4f(border.r, border.g, border.b, fillAlpha), 0.7f, border);
+            node->drawPolygon(pts, 4, ccc4f(border.r, border.g, border.b, fillAlpha), width, border);
         };
 
-        // trail of the player's hitbox
+        ccColor4F shadow = ccc4f(0.f, 0.f, 0.f, 0.8f);          // dark outline so boxes show on any background
+        ccColor4F playerColor = ccc4f(1.f, 0.9f, 0.15f, 1.f);   // bright yellow
+
+        // fading trail of the player's hitbox (newest = strongest)
         if (m_player1) {
             if (trail) {
                 f->trail.push_back(m_player1->getObjectRect());
-                while (f->trail.size() > 90) f->trail.pop_front();
-                for (auto const& r : f->trail) drawRect(r, ccc4f(0.55f, 1.f, 0.7f, 0.45f), 0.f);
+                while (f->trail.size() > 60) f->trail.pop_front();
+
+                size_t count = f->trail.size();
+                size_t index = 0;
+                for (auto const& r : f->trail) {
+                    float t = count > 1 ? static_cast<float>(index) / static_cast<float>(count - 1) : 1.f;
+                    drawRect(r, ccc4f(0.2f, 0.9f, 1.f, 0.25f + 0.7f * t), 0.04f + 0.12f * t, 1.2f);
+                    ++index;
+                }
             } else {
                 f->trail.clear();
             }
@@ -730,16 +741,24 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
                 auto type = obj->m_objectType;
                 if (type == GameObjectType::Hazard) {
-                    drawRect(obj->getObjectRect(), ccc4f(1.f, 0.2f, 0.2f, 1.f), 0.12f);
+                    auto r = obj->getObjectRect();
+                    drawRect(r, shadow, 0.f, 2.6f);
+                    drawRect(r, ccc4f(1.f, 0.2f, 0.2f, 1.f), 0.18f, 1.2f);
                 } else if (type == GameObjectType::Solid) {
-                    drawRect(obj->getObjectRect(), ccc4f(0.25f, 0.5f, 1.f, 1.f), 0.08f);
+                    auto r = obj->getObjectRect();
+                    drawRect(r, shadow, 0.f, 2.4f);
+                    drawRect(r, ccc4f(0.3f, 0.55f, 1.f, 1.f), 0.12f, 1.1f);
                 }
             }
         }
 
-        // the players in green
-        if (m_player1) drawRect(m_player1->getObjectRect(), ccc4f(0.2f, 1.f, 0.4f, 1.f), 0.12f);
-        if (m_player2 && m_player2->isVisible()) drawRect(m_player2->getObjectRect(), ccc4f(0.2f, 1.f, 0.4f, 1.f), 0.12f);
+        // the players on top: thick yellow box with a dark outline and a filled body
+        for (auto player : {m_player1, m_player2}) {
+            if (!player || !player->isVisible()) continue;
+            auto r = player->getObjectRect();
+            drawRect(r, shadow, 0.f, 3.6f);
+            drawRect(r, playerColor, 0.32f, 1.8f);
+        }
     }
 
     // --- corner labels (created the first time they are needed) ---

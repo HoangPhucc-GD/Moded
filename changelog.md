@@ -1,5 +1,13 @@
 # Moded Changelog
 
+## v1.7.0
+
+- The floating button is now the **Moded logo** (the neon M) instead of the round `>_` button; it still hides while you play and shows when the game is paused
+- Removed **No Spikes**: it only did a part of what Noclip does
+- **Hitboxes are much easier to see**: the player's hitbox is a thick yellow box with a filled body and a dark outline, hazards and blocks also get a dark outline so they show on any background
+- **Hitbox Trail** now fades from faint to bright, with a visible outline and fill
+- Safe Mode no longer mentions No Spikes
+
 ## v1.6.0
 
 - **Show Hitboxes rewritten**: Moded now draws the hitboxes itself (hazards red, solid blocks blue, players green) instead of relying on the game's debug draw, which is what QOL Mod does as well

@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.6.0",
+	"version": "v1.7.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -46,7 +46,7 @@
 			"type": "bool",
 			"default": false,
 			"name": "Show Hitboxes (hack)",
-			"description": "Draw the hitboxes of hazards (red), solid blocks (blue) and the player (green). Counts as a hack."
+			"description": "Draw the hitboxes of hazards (red), solid blocks (blue) and the players (yellow). Counts as a hack."
 		},
 		"unlock-all": {
 			"type": "bool",
@@ -58,7 +58,7 @@
 			"type": "bool",
 			"default": true,
 			"name": "Safe Mode",
-			"description": "Do not save level progress while Noclip, No Spikes, Show Hitboxes or SpeedHack is active."
+			"description": "Do not save level progress while Noclip, Show Hitboxes or SpeedHack is active."
 		},
 		"show-fps": {
 			"type": "bool",
@@ -82,13 +82,7 @@
 			"type": "bool",
 			"default": false,
 			"name": "Hitbox Trail (hack)",
-			"description": "Draw a trail of the player's hitbox."
-		},
-		"no-spikes": {
-			"type": "bool",
-			"default": false,
-			"name": "No Spikes (hack)",
-			"description": "Hazards (spikes, saws) do not kill you. Counts as a hack."
+			"description": "Draw a fading cyan trail of the player's hitbox."
 		},
 		"confirm-restart": {
 			"type": "bool",
@@ -123,7 +117,8 @@
 			"resources/moded-tab-cyan.png",
 			"resources/moded-tab-cyan-on.png",
 			"resources/moded-tab-pink.png",
-			"resources/moded-tab-pink-on.png"
+			"resources/moded-tab-pink-on.png",
+			"resources/moded-button.png"
 		]
 	}
 }
