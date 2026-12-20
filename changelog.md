@@ -1,5 +1,15 @@
 # Moded Changelog
 
+## v1.4.0
+
+- New neon look for the Moded panel: glowing blue-purple frame, title plate, glowing tabs and a dark content panel with a footer note on every page
+- Red tabs (Hacks, SpeedHack) use a pink glow; the selected tab is filled
+- **Show Hitboxes** moved to the **Hacks** tab and is now treated as a hack (Safe Mode also blocks saving progress while it is on)
+- The Safe tab is empty for now (more safe mods are coming soon)
+- Small buttons (-, +, speed presets, Discord) now have neon outlines
+- If a sprite is missing the panel falls back to plain colored shapes, so it always opens
+- The floating button is still the v1.3.2 version with the `>_` icon (the avatar icon is on hold)
+
 ## v1.3.2
 
 - Temporary test build to track down a green screen on startup (V1.3.0 and V1.3.1)

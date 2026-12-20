@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.3.2",
+	"version": "v1.4.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -45,8 +45,8 @@
 		"hitboxes": {
 			"type": "bool",
 			"default": false,
-			"name": "Show Hitboxes",
-			"description": "Draw hitboxes of the player and objects while playing a level."
+			"name": "Show Hitboxes (hack)",
+			"description": "Draw hitboxes of the player and objects while playing a level. Counts as a hack."
 		},
 		"unlock-all": {
 			"type": "bool",
@@ -58,7 +58,7 @@
 			"type": "bool",
 			"default": true,
 			"name": "Safe Mode",
-			"description": "Do not save level progress while Noclip or Speedhack is active."
+			"description": "Do not save level progress while Noclip, Show Hitboxes or SpeedHack is active."
 		},
 		"show-fps": {
 			"type": "bool",
@@ -78,5 +78,16 @@
 			"name": "Attempt Label",
 			"description": "Show the attempt counter in the corner while playing."
 		}
+	},
+	"resources": {
+		"sprites": [
+			"resources/moded-frame.png",
+			"resources/moded-title.png",
+			"resources/moded-content.png",
+			"resources/moded-tab-cyan.png",
+			"resources/moded-tab-cyan-on.png",
+			"resources/moded-tab-pink.png",
+			"resources/moded-tab-pink-on.png"
+		]
 	}
 }
