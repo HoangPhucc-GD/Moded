@@ -18,10 +18,9 @@
 #include <cmath>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 #include <ctime>
 #include <deque>
-#include <filesystem>
-#include <fstream>
 #include <initializer_list>
 #include <sstream>
 #include <string>
@@ -157,15 +156,15 @@ namespace moded {
         return fmt::format("Bot: idle ({} inputs)", macro.size());
     }
 
-    // one macro file per level name, in the mod's save folder
-    inline std::filesystem::path botPath() {
+    // one macro per level name, kept in the mod's saved data (no file paths involved)
+    inline std::string botKey() {
         std::string name;
         auto layer = PlayLayer::get();
         if (layer && layer->m_level) name = std::string(layer->m_level->m_levelName);
         std::string key;
         for (char c : name) key += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
         if (key.empty()) key = "level";
-        return Mod::get()->getSaveDir() / "bot" / (key + ".bot");
+        return "bot-macro-" + key;
     }
 
     inline bool botSave(std::string& message) {
@@ -177,16 +176,16 @@ namespace moded {
             message = "Nothing recorded yet";
             return false;
         }
-        auto path = botPath();
-        std::error_code ec;
-        std::filesystem::create_directories(path.parent_path(), ec);
-        std::ofstream out(path);
-        if (!out) {
-            message = "Could not save the macro";
-            return false;
+        // "frame:flags frame:flags ..."
+        std::string text;
+        text.reserve(botMacro().size() * 8);
+        for (auto const& input : botMacro()) {
+            text += std::to_string(input.frame);
+            text += ':';
+            text += std::to_string(input.flags);
+            text += ' ';
         }
-        out << "MODEDBOT 1\n";
-        for (auto const& input : botMacro()) out << input.frame << ' ' << input.flags << '\n';
+        Mod::get()->setSavedValue<std::string>(botKey(), text);
         message = fmt::format("Saved {} inputs", botMacro().size());
         return true;
     }
@@ -196,20 +195,25 @@ namespace moded {
             message = "Open the panel from a level's pause menu";
             return false;
         }
-        std::ifstream in(botPath());
-        if (!in) {
+        auto text = Mod::get()->getSavedValue<std::string>(botKey(), std::string());
+        if (text.empty()) {
             message = "No saved macro for this level";
             return false;
         }
-        std::string header;
-        std::getline(in, header);
-        if (header.rfind("MODEDBOT", 0) != 0) {
-            message = "This file is not a Moded macro";
+        std::vector<BotInput> data;
+        std::istringstream in(text);
+        std::string token;
+        while (in >> token) {
+            char* end = nullptr;
+            long frame = std::strtol(token.c_str(), &end, 10);
+            if (!end || *end != ':') continue;
+            long flags = std::strtol(end + 1, nullptr, 10);
+            data.push_back({static_cast<int>(frame), static_cast<int>(flags)});
+        }
+        if (data.empty()) {
+            message = "The saved macro is empty";
             return false;
         }
-        std::vector<BotInput> data;
-        int frame = 0, flags = 0;
-        while (in >> frame >> flags) data.push_back({frame, flags});
         botMacro() = std::move(data);
         botIndex() = 0;
         message = fmt::format("Loaded {} inputs", botMacro().size());
@@ -666,6 +670,10 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.0.1", {
+                "Fixed the Android build error (Bot macro saving)",
+                "Macros now live in the mod's saved data",
+            }},
             {"v2.0.0", {
                 "New Bot tab: record and replay macros for showcases",
                 "Save, load and clear one macro per level",
@@ -1363,7 +1371,7 @@ protected:
     float m_appliedOpacity = -1.f;
     float m_appliedSize = -1.f;
 
-    bool init() {
+    bool init() override {
         if (!CCNode::init()) return false;
 
         auto win = CCDirector::get()->getWinSize();

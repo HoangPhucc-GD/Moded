@@ -1,11 +1,17 @@
 # Moded Changelog
 
+## v2.0.1
+
+- Fixed the build error on Android: the Bot's macro saving used file paths that the Geode 6 SDK does not accept
+- Macros are now stored in the mod's saved data (one per level name) instead of a `bot/` folder, so Save / Load Macro work the same on every platform
+- Fixed a compiler warning about the floating button's `init`
+
 ## v2.0.0
 
 A big update: a new **Bot** tab, three new level helpers and a tidier panel. The panel now has 7 tabs and every page has its own title.
 
 **Bot (new tab, red)**
-- **Showcase bot**: record your clicks while you play a level, then replay them (for showcase videos). Macros are saved per level name in the mod's save folder (`bot/`) with **Save Macro**, **Load Macro** and **Clear Macro**
+- **Showcase bot**: record your clicks while you play a level, then replay them (for showcase videos). Macros are saved per level name with **Save Macro**, **Load Macro** and **Clear Macro**
 - **Record** and **Replay** switch each other off; turn Record on, restart the level and play it without dying (a death starts a new recording)
 - **Clean Screen On Replay** hides the Moded labels and hitbox drawings while a macro replays
 - **Auto Load Macro** loads the macro saved for a level when it starts

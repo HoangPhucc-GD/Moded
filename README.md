@@ -54,7 +54,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.0.0 by HoangPhuccGD loaded
+Moded v2.0.1 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 
