@@ -37,12 +37,12 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("hitboxes") || on("hitboxes-on-death") || speed() != 1.f;
+        return on("noclip") || on("hitboxes") || speed() != 1.f;
     }
 
     // Settings that "Disable All Hacks" switches off
     inline constexpr char const* HACK_IDS[] = {
-        "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "hitboxes-on-death", "speedhack",
+        "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "fps-bypass", "speedhack",
     };
 
     // --- click tracking for the CPS and Clicks labels ---
@@ -303,12 +303,16 @@ namespace moded {
                         mkToggle("noclip", "Noclip", true),
                         mkToggle("hitboxes", "Show Hitboxes", true),
                         mkToggle("hitbox-trail", "Hitbox Trail", true),
-                        mkToggle("hitboxes-on-death", "Hitboxes On Death", true),
                     },
                     {
                         mkToggle("noclip-autokill", "Noclip Auto-Kill", true),
                         mkStepper("noclip-autokill-percent", "Kill below", 1.0, 50.0, 99.0, 0, "%", false, true),
                         mkAction(ActDisableHacks, "Disable All Hacks", true),
+                    },
+                    {
+                        mkToggle("fps-bypass", "FPS Bypass", true),
+                        mkStepper("fps-value", "FPS limit", 10.0, 30.0, 1000.0, 0, "", true, true),
+                        mkPresets("fps-value", {60.0, 120.0, 144.0, 240.0, 360.0, 480.0}, 30.0, 1000.0, "", true),
                     },
                 },
             },
@@ -336,6 +340,7 @@ namespace moded {
                         mkToggle("confirm-restart", "Confirm Restart"),
                         mkToggle("confirm-exit", "Confirm Exit"),
                         mkToggle("auto-practice", "Auto Practice Mode"),
+                        mkToggle("hitboxes-on-death", "Hitboxes On Death"),
                         mkToggle("respawn-custom", "Custom Respawn Time"),
                         mkStepper("respawn-time", "Respawn delay", 0.05, 0.0, 2.0, 2, "s"),
                     },
@@ -352,11 +357,6 @@ namespace moded {
                         mkStepper("speed", "Speed", 0.1, 0.1, 10.0, 2, "x", false, true),
                         mkPresets("speed", {0.25, 0.5, 1.0, 2.0, 3.0, 5.0}, 0.1, 10.0, "x"),
                         mkToggle("speed-audio", "SpeedHack Audio"),
-                    },
-                    {
-                        mkToggle("fps-bypass", "FPS Bypass"),
-                        mkStepper("fps-value", "FPS limit", 10.0, 30.0, 1000.0, 0, "", true),
-                        mkPresets("fps-value", {60.0, 120.0, 144.0, 240.0, 360.0, 480.0}, 30.0, 1000.0, "", true),
                     },
                 },
             },

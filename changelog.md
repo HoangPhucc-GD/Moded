@@ -7,13 +7,12 @@ Big update: many new hacks, safe mods, visual mods and labels. The panel now has
 **Hacks**
 - **Noclip Accuracy / Noclip Deaths**: Noclip now counts the frames you would have died, so you can see your accuracy and deaths (shown as labels)
 - **Noclip Auto-Kill**: die automatically when the accuracy of the attempt drops below a limit you choose (50-99%)
-- **Hitboxes On Death**: show the hitboxes only after you die
-- **Disable All Hacks** button (Hacks tab, page 2): switches off Noclip, Auto-Kill, Hitboxes, Hitbox Trail, Hitboxes On Death and SpeedHack at once
+- **FPS Bypass** with an FPS limit (30-1000) and presets (60, 120, 144, 240, 360, 480), on page 3 of the Hacks tab
+- **Disable All Hacks** button (Hacks tab, page 2): switches off Noclip, Auto-Kill, Hitboxes, Hitbox Trail, FPS Bypass and SpeedHack at once
 - **Safe Mode now also blocks level completions**: a level finished with hacks on is no longer saved or submitted (before, only the percentage was blocked)
 
 **SpeedHack tab**
 - **SpeedHack Audio**: the music pitch follows the speed multiplier
-- **FPS Bypass** with an FPS limit (30-1000) and presets (60, 120, 144, 240, 360, 480)
 - More speed presets: 0.25x, 0.5x, 1x, 2x, 3x, 5x (the active one is highlighted)
 
 **Decorate**
@@ -22,6 +21,7 @@ Big update: many new hacks, safe mods, visual mods and labels. The panel now has
 
 **Safe**
 - **Auto Practice Mode**: every level starts in practice mode
+- **Hitboxes On Death**: show the hitboxes only after you die (does not count as a hack for Safe Mode)
 - **Custom Respawn Time**: choose the delay (0 - 2 s) before the level restarts after a death, 0 = instant
 
 **Labels** (now 11, in 2 pages, all customizable)

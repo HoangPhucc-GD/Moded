@@ -16,10 +16,10 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Safe Mode, Noclip, Show Hitboxes, Hitbox Trail, Hitboxes On Death, Noclip Auto-Kill (+ accuracy limit), Disable All Hacks |
+| Hacks | red | Safe Mode, Noclip, Show Hitboxes, Hitbox Trail; page 2: Noclip Auto-Kill (+ accuracy limit), Disable All Hacks; page 3: FPS Bypass, FPS limit and presets |
 | Decorate | normal | Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect |
-| Safe | normal | Confirm Restart, Confirm Exit, Auto Practice Mode, Custom Respawn Time (+ delay) |
-| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio; page 2: FPS Bypass, FPS limit and presets |
+| Safe | normal | Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay) |
+| SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio |
 | Labels | normal | FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run and Level Name. Tap *Edit* to change corner, size, opacity, color and font |
 | Info | normal | Version, developer and Discord link |
 

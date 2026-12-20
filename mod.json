@@ -125,8 +125,8 @@
 		"hitboxes-on-death": {
 			"type": "bool",
 			"default": false,
-			"name": "Hitboxes On Death (hack)",
-			"description": "Show the hitboxes only after you die. Counts as a hack."
+			"name": "Hitboxes On Death",
+			"description": "Show the hitboxes only after you die. Does not count as a hack."
 		},
 		"no-death-effect": {
 			"type": "bool",
@@ -177,7 +177,7 @@
 		"fps-bypass": {
 			"type": "bool",
 			"default": false,
-			"name": "FPS Bypass",
+			"name": "FPS Bypass (hack)",
 			"description": "Use the FPS limit below instead of the game's own frame rate."
 		},
 		"fps-value": {
