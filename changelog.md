@@ -1,5 +1,28 @@
 # Moded Changelog
 
+## v2.3.0
+
+Clearer hitboxes, a working bot workflow, a "..." value picker and a tidier panel.
+
+**Hitboxes** (Hacks tab, pages 3 and 4)
+- The inside of the hitboxes is now drawn as its own layer, so it is no longer hidden behind the outline, and it is much more solid by default. **Fill Opacity** (10-100%, default 55%) lets you make it as strong as you like
+- **Collision Zones**: the part where the player touches a hazard is filled red, and where it touches a block it is filled orange, so you can see exactly why you died. Zones that only touch (standing on a block) are not drawn
+- The player's box is filled more strongly than the rest, and all insides are drawn before the outlines so no outline is covered
+- The options moved to their own pages: *Hitbox options* (Fill, Fill Opacity, Collision Zones, Outline width, Trail length) and *Hitbox colors*
+
+**Bot**
+- **Replay now loads the saved macro of the level by itself** when the level starts (before, the macro was emptied on entering a level and only came back with Auto Load Macro, so a replay did nothing)
+- **A recording that reaches the end of the level is saved automatically** (after the end there is no pause menu, so Save Macro could not be tapped before)
+- Turning Replay on inside a level loads the saved macro right away, and Moded tells you what it did: recording, replaying, or no saved macro yet
+- The **Bot status** label shows by itself while the bot is recording or replaying
+
+**Panel**
+- A **"..." button** at the right of every number (FPS limit, speed, opacity, delays...) and every color / list opens a window of ready-made values: tap one to set it, no more tapping + or - many times
+- The page buttons (< 1/5 >) are now in the middle of the bottom edge instead of the corners, the footer text is lower, and the rows of numbers are laid out so nothing sticks out of the panel
+
+**Other**
+- All new options are also available in the Geode mod settings
+
 ## v2.2.0
 
 **0% Practice Complete** replaces One Attempt Practice, and the Safe and Decorate tabs get a lot more options. Safe now has 5 pages and Decorate has 6 pages, each with its own title.

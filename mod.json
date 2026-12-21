@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.2.0",
+	"version": "v2.3.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, 0% Practice Complete, Auto Checkpoints, screen effects, level messages, rainbow and hide options, Noclip options, hitbox colors and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, 0% Practice Complete, Auto Checkpoints, screen effects, level messages, rainbow and hide options, Noclip options, clear hitboxes with collision zones and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -296,7 +296,21 @@
 			"type": "bool",
 			"default": true,
 			"name": "Hitbox Fill",
-			"description": "Fill the hitboxes with a light color. Turn off for outlines only."
+			"description": "Fill the inside of the hitboxes. Turn off for outlines only."
+		},
+		"hitbox-fill-opacity": {
+			"type": "int",
+			"default": 55,
+			"min": 10,
+			"max": 100,
+			"name": "Hitbox Fill Opacity",
+			"description": "How solid the inside of the hitboxes is (%). Higher is easier to see on a bright level."
+		},
+		"hitbox-collision": {
+			"type": "bool",
+			"default": true,
+			"name": "Hitbox Collision Zones",
+			"description": "Fill the part where the player touches a hazard (red) or a block (orange), so you can see why you died."
 		},
 		"hitbox-width": {
 			"type": "float",

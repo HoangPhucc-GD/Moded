@@ -14,6 +14,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <fmt/format.h>
 #include <algorithm>
+#include <functional>
 #include <chrono>
 #include <cmath>
 #include <cctype>
@@ -619,8 +620,15 @@ namespace moded {
                         "Hitbox options",
                         {
                             mkToggle("hitbox-fill", "Hitbox Fill"),
-                            mkStepper("hitbox-width", "Hitbox width", 0.25, 0.5, 3.0, 2, "x"),
+                            mkStepper("hitbox-fill-opacity", "Fill opacity", 5.0, 10.0, 100.0, 0, "%", true),
+                            mkToggle("hitbox-collision", "Collision Zones"),
+                            mkStepper("hitbox-width", "Outline width", 0.25, 0.5, 3.0, 2, "x"),
                             mkStepper("hitbox-trail-length", "Trail length", 10.0, 10.0, 120.0, 0, "", true),
+                        },
+                    },
+                    {
+                        "Hitbox colors",
+                        {
                             mkCycle("hitbox-player-color", "Player color", HB_COLOR_NAMES, 8, true),
                             mkCycle("hitbox-hazard-color", "Hazard color", HB_COLOR_NAMES, 8, true),
                             mkCycle("hitbox-solid-color", "Solid color", HB_COLOR_NAMES, 8, true),
@@ -808,6 +816,48 @@ namespace moded {
         return data[tab];
     }
 
+    // The values the "..." button of a stepper offers (at most 12). Known settings get a hand-made list,
+    // every other one gets values spread over its range on the step grid.
+    inline std::vector<double> pickerValues(Row const& row) {
+        std::vector<double> out;
+        auto add = [&](double v) {
+            if (v < row.lo - 1e-9 || v > row.hi + 1e-9) return;
+            for (double e : out) {
+                if (e - v < 1e-9 && v - e < 1e-9) return;
+            }
+            out.push_back(v);
+        };
+        std::string id = row.id;
+        if (id == "fps-value") {
+            for (double v : {30.0, 60.0, 90.0, 120.0, 144.0, 165.0, 240.0, 300.0, 360.0, 480.0, 500.0, 1000.0}) add(v);
+        } else if (id == "speed") {
+            for (double v : {0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0}) add(v);
+        } else if (id == "menu-fps") {
+            for (double v : {15.0, 20.0, 24.0, 30.0, 40.0, 45.0, 60.0}) add(v);
+        } else if (id == "respawn-time") {
+            for (double v : {0.0, 0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0}) add(v);
+        } else if (id == "noclip-autokill-percent") {
+            for (double v : {50.0, 60.0, 70.0, 75.0, 80.0, 85.0, 90.0, 95.0, 99.0}) add(v);
+        } else {
+            // every step if there are few of them, otherwise round numbers (multiples of a bigger stride)
+            double step = row.step > 0.0 ? row.step : (row.hi - row.lo) / 10.0;
+            int count = static_cast<int>((row.hi - row.lo) / step + 0.5) + 1;
+            if (count <= 12) {
+                for (int i = 0; i < count; ++i) add(std::round((row.lo + step * i) * 1e6) / 1e6);
+            } else {
+                long k = static_cast<long>(std::ceil((count - 1) / 10.0));
+                double stride = static_cast<double>(k) * step;
+                add(row.lo);
+                for (long m = static_cast<long>(std::ceil(row.lo / stride - 1e-9)); static_cast<double>(m) * stride <= row.hi + 1e-9; ++m) {
+                    add(std::round(static_cast<double>(m) * stride * 1e6) / 1e6);
+                }
+                add(row.hi);
+            }
+        }
+        if (out.size() > 12) out.resize(12);
+        return out;
+    }
+
     // number of options in a tab (a presets row shares its setting with a stepper, so it does not count)
     inline int featureCount(int tab) {
         int n = 0;
@@ -827,6 +877,15 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.3.0", {
+                "Hitboxes: stronger fill, Fill Opacity, Collision Zones",
+                "Hitbox options split in two pages (options, colors)",
+                "New ... button next to numbers: pick a ready value",
+                "Bot: Replay loads the saved macro by itself",
+                "Bot: a finished recording is saved automatically",
+                "Bot status label shows while the bot is working",
+                "Panel: page buttons in the middle, away from edges",
+            }},
             {"v2.2.0", {
                 "0% Practice Complete replaces One Attempt Practice",
                 "Safe: Death Percent Popup, Session Summary on quit",
@@ -938,6 +997,11 @@ namespace moded {
     }
     // END-UI-DATA
 
+    inline std::string formatValue(Row const& row, double value) {
+        if (row.isInt) return fmt::format("{}{}", static_cast<long long>(std::llround(value)), row.suffix);
+        return fmt::format("{:.{}f}{}", value, row.decimals, row.suffix);
+    }
+
     inline double getNum(Row const& row) {
         if (row.isInt) return static_cast<double>(Mod::get()->getSettingValue<int64_t>(row.id));
         return Mod::get()->getSettingValue<double>(row.id);
@@ -960,6 +1024,133 @@ $on_mod(Loaded) {
     log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
     log::info("Join the community: {}", moded::DISCORD);
 }
+
+// ---------------------------------------------------------------------
+// Value picker: the "..." button next to a number (FPS, speed, opacity...) or a list (colors)
+// opens this window with ready-made values, so there is no need to tap + or - many times
+// ---------------------------------------------------------------------
+class ModedPicker : public Popup {
+protected:
+    moded::Row const* m_row = nullptr;
+    std::function<void()> m_done;
+    std::vector<double> m_values;
+
+    // small neon-outlined button, the same look as the pills of the panel
+    void makePill(char const* text, CCSize size, ccColor3B edge, ccColor3B fill, ccColor3B textColor, int tag, SEL_MenuHandler cb, CCPoint offset) {
+        auto node = CCNode::create();
+        node->setContentSize(size);
+        CCPoint center = {size.width / 2, size.height / 2};
+
+        auto layer = [&](CCSize s, ccColor3B color, GLubyte opacity) {
+            auto spr = CCScale9Sprite::create("square02b_001.png", {0.f, 0.f, 80.f, 80.f});
+            spr->setContentSize(s);
+            spr->setColor(color);
+            spr->setOpacity(opacity);
+            spr->setPosition(center);
+            node->addChild(spr);
+        };
+        layer(CCSize(size.width + 6.f, size.height + 6.f), edge, 45);
+        layer(size, edge, 255);
+        layer(CCSize(size.width - 3.f, size.height - 3.f), fill, 255);
+
+        auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+        label->setColor(textColor);
+        label->setScale(0.5f);
+        label->limitLabelWidth(size.width - 10.f, 0.5f, 0.1f);
+        label->setPosition(center);
+        node->addChild(label);
+
+        auto button = CCMenuItemSpriteExtra::create(node, this, cb);
+        button->setTag(tag);
+        m_buttonMenu->addChildAtPosition(button, Anchor::Center, offset);
+    }
+
+    bool init(moded::Row const* row, std::function<void()> done) {
+        if (!Popup::init(300.f, 214.f)) return false;
+        m_row = row;
+        m_done = std::move(done);
+        this->setID("moded-picker"_spr);
+        m_buttonMenu->setZOrder(10);
+
+        // neon look instead of the brown frame
+        if (auto bg = m_mainLayer->getChildByType<CCScale9Sprite>(0)) bg->setVisible(false);
+        ccColor3B edge = ccc3(0, 215, 255);
+        ccColor3B navy = ccc3(8, 20, 62);
+        auto addPanel = [&](CCSize size, ccColor3B color, GLubyte opacity) {
+            auto panel = CCScale9Sprite::create("square02b_001.png", {0.f, 0.f, 80.f, 80.f});
+            panel->setContentSize(size);
+            panel->setColor(color);
+            panel->setOpacity(opacity);
+            m_mainLayer->addChildAtPosition(panel, Anchor::Center);
+        };
+        addPanel(CCSize(306.f, 220.f), edge, 70);
+        addPanel(CCSize(302.f, 216.f), edge, 255);
+        addPanel(CCSize(298.f, 212.f), navy, 250);
+
+        auto title = CCLabelBMFont::create(row->text, "goldFont.fnt");
+        title->setScale(0.7f);
+        title->limitLabelWidth(250.f, 0.7f, 0.2f);
+        m_mainLayer->addChildAtPosition(title, Anchor::Center, ccp(0.f, 88.f));
+
+        bool isCycle = (row->kind == moded::RowKind::Cycle);
+        double current = moded::getNum(*row);
+        std::string now = isCycle
+            ? std::string("Now: ") + row->names[std::clamp(static_cast<int>(std::llround(current)), 0, std::max(0, row->count - 1))]
+            : "Now: " + moded::formatValue(*row, current);
+        auto nowLabel = CCLabelBMFont::create(now.c_str(), "bigFont.fnt");
+        nowLabel->setScale(0.4f);
+        nowLabel->setColor(ccc3(110, 235, 255));
+        m_mainLayer->addChildAtPosition(nowLabel, Anchor::Center, ccp(0.f, 66.f));
+
+        if (isCycle) {
+            for (int i = 0; i < row->count; ++i) m_values.push_back(static_cast<double>(i));
+        } else {
+            m_values = moded::pickerValues(*row);
+        }
+
+        // a grid of ready-made values: 4 per line (3 for names)
+        int columns = isCycle ? 3 : 4;
+        float cellW = isCycle ? 84.f : 62.f;
+        for (size_t i = 0; i < m_values.size(); ++i) {
+            int col = static_cast<int>(i) % columns;
+            int line = static_cast<int>(i) / columns;
+            float x = (static_cast<float>(col) - (columns - 1) / 2.f) * (cellW + 6.f);
+            float y = 34.f - static_cast<float>(line) * 34.f;
+            std::string text = isCycle ? std::string(row->names[static_cast<int>(m_values[i])]) : moded::formatValue(*row, m_values[i]);
+            bool active = std::abs(m_values[i] - current) < 0.0001;
+            ccColor3B textColor = (isCycle && row->colored) ? moded::hitboxColor3(static_cast<int>(m_values[i])) : ccc3(255, 255, 255);
+            this->makePill(text.c_str(), CCSize(cellW, 26.f), edge, active ? ccc3(20, 100, 200) : navy, textColor,
+                           static_cast<int>(i), menu_selector(ModedPicker::onChoose), ccp(x, y));
+        }
+
+        this->makePill("Close", CCSize(110.f, 24.f), edge, navy, ccc3(255, 255, 255), 0,
+                       menu_selector(ModedPicker::onCloseButton), ccp(0.f, -84.f));
+        return true;
+    }
+
+    void onChoose(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        if (tag < 0 || tag >= static_cast<int>(m_values.size())) return;
+        moded::setNum(*m_row, m_values[tag]);
+        if (m_done) m_done();
+        this->onClose(nullptr);
+    }
+
+    void onCloseButton(CCObject*) {
+        this->onClose(nullptr);
+    }
+
+public:
+    static ModedPicker* create(moded::Row const* row, std::function<void()> done) {
+        auto ret = new ModedPicker();
+        if (ret->init(row, std::move(done))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
 
 // ---------------------------------------------------------------------
 // Moded panel: tabs on the left, content on the right
@@ -1137,17 +1328,17 @@ protected:
     }
 
     void addFooter(char const* text, bool red = false) {
-        auto label = this->addLabel(text, ccp(55.f, -82.f), 0.3f, false, red ? pink() : white());
-        label->limitLabelWidth(240.f, 0.3f, 0.1f);
+        auto label = this->addLabel(text, ccp(55.f, -103.f), 0.28f, false, red ? pink() : white());
+        label->limitLabelWidth(255.f, 0.28f, 0.1f);
     }
 
-    // < and > in the bottom corners, page number in the header corner
+    // < page > in the middle of the bottom edge (inside the panel, away from its rounded corners)
     void addPager(int pages) {
         if (pages <= 1) return;
-        this->addPill("<", CCSize(26.f, 18.f), edgeColor(), navyColor(), -1, menu_selector(ModedPopup::onPage), ccp(-82.f, -82.f));
-        this->addPill(">", CCSize(26.f, 18.f), edgeColor(), navyColor(), 1, menu_selector(ModedPopup::onPage), ccp(192.f, -82.f));
+        this->addPill("<", CCSize(30.f, 18.f), edgeColor(), navyColor(), -1, menu_selector(ModedPopup::onPage), ccp(15.f, -86.f));
         auto text = fmt::format("{}/{}", m_page + 1, pages);
-        this->addLabel(text.c_str(), ccp(185.f, 82.f), 0.4f, false, cyan());
+        this->addLabel(text.c_str(), ccp(55.f, -86.f), 0.45f, false, cyan());
+        this->addPill(">", CCSize(30.f, 18.f), edgeColor(), navyColor(), 1, menu_selector(ModedPopup::onPage), ccp(95.f, -86.f));
     }
 
     int pageCount() const {
@@ -1158,9 +1349,7 @@ protected:
     }
 
     static std::string valueText(moded::Row const& row) {
-        double value = moded::getNum(row);
-        if (row.isInt) return fmt::format("{}{}", static_cast<long long>(std::llround(value)), row.suffix);
-        return fmt::format("{:.{}f}{}", value, row.decimals, row.suffix);
+        return moded::formatValue(row, moded::getNum(row));
     }
 
     // --- generic rows (Hacks, Decorate, Safe, SpeedHack) --------------
@@ -1177,21 +1366,25 @@ protected:
             case moded::RowKind::Stepper: {
                 auto step = menu_selector(ModedPopup::onStep);
                 CCSize smallSize(34.f, 22.f);
-                this->addLabel(row.text, ccp(-85.f, y), 0.45f, true, row.red ? pink() : white());
-                this->addPill("-", smallSize, edge, navy, index * 10 + 0, step, ccp(70.f, y));
+                auto name = this->addLabel(row.text, ccp(-85.f, y), 0.45f, true, row.red ? pink() : white());
+                name->limitLabelWidth(112.f, 0.45f, 0.2f);
+                this->addPill("-", smallSize, edge, navy, index * 10 + 0, step, ccp(60.f, y));
                 auto value = valueText(row);
-                this->addLabel(value.c_str(), ccp(110.f, y), 0.55f, false, white(), 1);
-                this->addPill("+", smallSize, edge, navy, index * 10 + 1, step, ccp(150.f, y));
+                auto valueLabel = this->addLabel(value.c_str(), ccp(100.f, y), 0.55f, false, white(), 1);
+                valueLabel->limitLabelWidth(40.f, 0.55f, 0.2f);
+                this->addPill("+", smallSize, edge, navy, index * 10 + 1, step, ccp(140.f, y));
+                // the button on the right opens a list of values to pick from
+                this->addPill("...", CCSize(30.f, 22.f), edge, navy, index * 10, menu_selector(ModedPopup::onPick), ccp(178.f, y));
                 break;
             }
 
             case moded::RowKind::Presets: {
                 double current = moded::getNum(row);
                 for (int i = 0; i < row.count; ++i) {
-                    float x = 55.f + (static_cast<float>(i) - (row.count - 1) / 2.f) * 48.f;
+                    float x = 55.f + (static_cast<float>(i) - (row.count - 1) / 2.f) * 46.f;
                     auto text = fmt::format("{:g}{}", row.presets[i], row.suffix);
                     bool active = std::abs(current - row.presets[i]) < 0.0001;
-                    this->addPill(text.c_str(), CCSize(46.f, 24.f), edge, active ? activeColor() : navy,
+                    this->addPill(text.c_str(), CCSize(44.f, 24.f), edge, active ? activeColor() : navy,
                                   index * 10 + i, menu_selector(ModedPopup::onPreset), ccp(x, y));
                 }
                 break;
@@ -1200,9 +1393,11 @@ protected:
             case moded::RowKind::Cycle: {
                 int value = std::clamp(static_cast<int>(std::llround(moded::getNum(row))), 0, std::max(0, row.count - 1));
                 ccColor3B textColor = row.colored ? moded::hitboxColor3(value) : white();
-                this->addLabel(row.text, ccp(-85.f, y), 0.45f, true, row.red ? pink() : white());
-                this->addPill(row.names[value], CCSize(110.f, 22.f), edge, navy, index * 10,
+                auto name = this->addLabel(row.text, ccp(-85.f, y), 0.45f, true, row.red ? pink() : white());
+                name->limitLabelWidth(125.f, 0.45f, 0.2f);
+                this->addPill(row.names[value], CCSize(100.f, 22.f), edge, navy, index * 10,
                               menu_selector(ModedPopup::onCycle), ccp(110.f, y), textColor);
+                this->addPill("...", CCSize(30.f, 22.f), edge, navy, index * 10, menu_selector(ModedPopup::onPick), ccp(178.f, y));
                 break;
             }
 
@@ -1312,9 +1507,9 @@ protected:
                           t, menu_selector(ModedPopup::onTab), ccp(x, y), red ? ccc3(255, 150, 230) : white());
         }
 
-        this->addPill("Changelog", CCSize(92.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onChangelog), ccp(-43.f, -64.f));
-        this->addPill("Discord", CCSize(92.f, 20.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -64.f));
-        this->addPill("Reset Labels", CCSize(92.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onResetStyles), ccp(153.f, -64.f));
+        this->addPill("Changelog", CCSize(88.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onChangelog), ccp(-40.f, -64.f));
+        this->addPill("Discord", CCSize(88.f, 20.f), ccc3(130, 140, 255), ccc3(60, 70, 200), 0, menu_selector(ModedPopup::onDiscord), ccp(55.f, -64.f));
+        this->addPill("Reset Labels", CCSize(88.f, 20.f), edgeColor(), navyColor(), 0, menu_selector(ModedPopup::onResetStyles), ccp(150.f, -64.f));
         this->addFooter("Hacks may get you banned - use them at your own risk", true);
     }
 
@@ -1405,11 +1600,21 @@ protected:
         // the bot either records or replays, never both
         if (value && id == "bot-record") {
             Mod::get()->setSettingValue<bool>("bot-replay", false);
+            Notification::create("Bot: recording - restart the level, then play it", NotificationIcon::Success, 3.f)->show();
             this->rebuildNextFrame();
         } else if (value && id == "bot-replay") {
             Mod::get()->setSettingValue<bool>("bot-record", false);
             if (moded::botMacro().empty()) {
-                Notification::create("Bot: no macro yet, record or load one first", NotificationIcon::Warning, 2.5f)->show();
+                // inside a level: load the saved macro of this level right away
+                std::string message;
+                bool loaded = moded::botLoad(message);
+                if (loaded) {
+                    Notification::create("Bot: " + message + " - restart the level to replay it", NotificationIcon::Success, 3.f)->show();
+                } else {
+                    Notification::create("Bot: " + message + " - record one first", NotificationIcon::Warning, 3.f)->show();
+                }
+            } else {
+                Notification::create("Bot: restart the level to replay the macro", NotificationIcon::Success, 3.f)->show();
             }
             this->rebuildNextFrame();
         }
@@ -1444,6 +1649,15 @@ protected:
         if (!row || i < 0 || i >= row->count) return;
         moded::setNum(*row, row->presets[i]);
         this->rebuildNextFrame();
+    }
+
+    // tag = row * 10: the "..." button of a number or list opens a window with ready-made values
+    void onPick(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        auto row = this->rowForTag(tag);
+        if (!row) return;
+        Ref<ModedPopup> self = this;
+        if (auto picker = ModedPicker::create(row, [self]() { self->rebuildNextFrame(); })) picker->show();
     }
 
     // tag = row * 10: next value in the list, back to the first one after the last
@@ -1852,15 +2066,25 @@ class $modify(ModedPlayLayer, PlayLayer) {
         moded::maxCps() = 0;
         moded::clicks().clear();
 
-        // a new level starts with an empty macro (Auto Load Macro brings the saved one back)
+        // a new level starts with an empty macro. Replay always needs the saved one, so it is loaded on its own;
+        // Auto Load Macro also loads it when you are not replaying
         moded::botMacro().clear();
         moded::botFrame() = 0;
         moded::botIndex() = 0;
-        if (moded::on("bot-autoload")) {
+        if (moded::botReplaying() || moded::on("bot-autoload")) {
             std::string message;
-            if (moded::botLoad(message)) {
+            bool loaded = moded::botLoad(message);
+            if (moded::botReplaying()) {
+                if (loaded) {
+                    Notification::create("Bot: replaying - " + message, NotificationIcon::Success, 3.f)->show();
+                } else {
+                    Notification::create("Bot: no saved macro for this level, record one first", NotificationIcon::Warning, 3.f)->show();
+                }
+            } else if (loaded) {
                 Notification::create("Bot: " + message, NotificationIcon::Success, 2.f)->show();
             }
+        } else if (moded::botRecording()) {
+            Notification::create("Bot: recording - play the level, a death starts a new recording", NotificationIcon::Success, 3.f)->show();
         }
 
         if (moded::on("auto-practice") && !m_isPracticeMode) {
@@ -2025,6 +2249,14 @@ class $modify(ModedPlayLayer, PlayLayer) {
     // 0% Practice Complete: a practice run that started at 0% and never placed a checkpoint counts as a normal completion.
     void levelComplete() {
         auto f = m_fields.self();
+
+        // Showcase bot: after the end there is no pause menu to tap Save Macro, so a finished recording is saved here
+        if (moded::botRecording() && !moded::botMacro().empty()) {
+            std::string message;
+            bool saved = moded::botSave(message);
+            Notification::create("Bot: " + message, saved ? NotificationIcon::Success : NotificationIcon::Error, 3.f)->show();
+        }
+
         if (moded::on("safe-mode") && moded::cheating()) {
             if (!f->forcedTest) {
                 f->originalTest = m_isTestMode;
@@ -2183,12 +2415,47 @@ class $modify(ModedPlayLayer, PlayLayer) {
             solidColor = moded::toColor4F(moded::hsv(moded::rainbowHue(240.f)));
         }
 
-        auto drawRect = [node, widthMul, fill](CCRect const& r, ccColor4F border, float fillAlpha, float width) {
+        // Fill opacity is a setting, because a faint fill is hard to see on a bright level
+        float fillOpacity = static_cast<float>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("hitbox-fill-opacity"), 10, 100)) / 100.f;
+        bool collisionZones = moded::on("hitbox-collision");
+
+        // inside of a box: no border at all, so the whole rectangle is filled
+        auto fillRect = [node, fill](CCRect const& r, ccColor4F color, float alpha) {
+            if (!fill) return;
             CCPoint pts[4] = {
                 ccp(r.getMinX(), r.getMinY()), ccp(r.getMaxX(), r.getMinY()),
                 ccp(r.getMaxX(), r.getMaxY()), ccp(r.getMinX(), r.getMaxY()),
             };
-            node->drawPolygon(pts, 4, ccc4f(border.r, border.g, border.b, fill ? fillAlpha : 0.f), width * widthMul, border);
+            node->drawPolygon(pts, 4, ccc4f(color.r, color.g, color.b, std::clamp(alpha, 0.f, 1.f)), 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+        };
+
+        // outline of a box: nothing inside
+        auto lineRect = [node, widthMul](CCRect const& r, ccColor4F border, float width) {
+            CCPoint pts[4] = {
+                ccp(r.getMinX(), r.getMinY()), ccp(r.getMaxX(), r.getMinY()),
+                ccp(r.getMaxX(), r.getMaxY()), ccp(r.getMinX(), r.getMaxY()),
+            };
+            node->drawPolygon(pts, 4, ccc4f(0.f, 0.f, 0.f, 0.f), width * widthMul, border);
+        };
+
+        // a solid colored box (used for the touch zones)
+        auto solidZone = [node](CCRect const& z, ccColor4F color) {
+            CCPoint pts[4] = {
+                ccp(z.getMinX(), z.getMinY()), ccp(z.getMaxX(), z.getMinY()),
+                ccp(z.getMaxX(), z.getMaxY()), ccp(z.getMinX(), z.getMaxY()),
+            };
+            node->drawPolygon(pts, 4, color, 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+        };
+
+        // the part of two boxes that lies inside both of them
+        auto overlap = [](CCRect const& a, CCRect const& b, CCRect& out) {
+            float x1 = std::max(a.getMinX(), b.getMinX());
+            float y1 = std::max(a.getMinY(), b.getMinY());
+            float x2 = std::min(a.getMaxX(), b.getMaxX());
+            float y2 = std::min(a.getMaxY(), b.getMaxY());
+            if (x2 - x1 < 0.5f || y2 - y1 < 0.5f) return false;
+            out = CCRect(x1, y1, x2 - x1, y2 - y1);
+            return true;
         };
 
         ccColor4F shadow = ccc4f(0.f, 0.f, 0.f, 0.8f);  // dark outline so boxes show on any background
@@ -2203,7 +2470,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 size_t index = 0;
                 for (auto const& r : f->trail) {
                     float t = count > 1 ? static_cast<float>(index) / static_cast<float>(count - 1) : 1.f;
-                    drawRect(r, ccc4f(0.2f, 0.9f, 1.f, 0.25f + 0.7f * t), 0.04f + 0.12f * t, 1.2f);
+                    ccColor4F color = ccc4f(0.2f, 0.9f, 1.f, 1.f);
+                    fillRect(r, color, fillOpacity * (0.1f + 0.4f * t));
+                    lineRect(r, ccc4f(0.2f, 0.9f, 1.f, 0.25f + 0.7f * t), 1.2f);
                     ++index;
                 }
             } else {
@@ -2214,6 +2483,8 @@ class $modify(ModedPlayLayer, PlayLayer) {
         if (!boxes) return;
 
         // objects near the player: hazards and solid blocks
+        std::vector<CCRect> hazardRects;
+        std::vector<CCRect> solidRects;
         float px = m_player1 ? m_player1->getPositionX() : 0.f;
         float range = CCDirector::get()->getWinSize().width * 1.2f;
         if (m_objects) {
@@ -2221,24 +2492,43 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 if (!obj || std::abs(obj->getPositionX() - px) > range) continue;
 
                 auto type = obj->m_objectType;
-                if (type == GameObjectType::Hazard) {
-                    auto r = obj->getObjectRect();
-                    drawRect(r, shadow, 0.f, 2.6f);
-                    drawRect(r, hazardColor, 0.18f, 1.2f);
-                } else if (type == GameObjectType::Solid) {
-                    auto r = obj->getObjectRect();
-                    drawRect(r, shadow, 0.f, 2.4f);
-                    drawRect(r, solidColor, 0.12f, 1.1f);
-                }
+                if (type == GameObjectType::Hazard) hazardRects.push_back(obj->getObjectRect());
+                else if (type == GameObjectType::Solid) solidRects.push_back(obj->getObjectRect());
             }
         }
 
-        // the players on top: thick box with a dark outline and a filled body
+        // 1) every inside first, so no outline is ever covered by a neighbour
+        for (auto const& r : solidRects) fillRect(r, solidColor, fillOpacity * 0.75f);
+        for (auto const& r : hazardRects) fillRect(r, hazardColor, fillOpacity);
+
+        // 2) then the outlines, with a dark edge underneath
+        for (auto const& r : solidRects) {
+            lineRect(r, shadow, 2.4f);
+            lineRect(r, solidColor, 1.1f);
+        }
+        for (auto const& r : hazardRects) {
+            lineRect(r, shadow, 2.6f);
+            lineRect(r, hazardColor, 1.2f);
+        }
+
+        // 3) the players on top, and the zone where a player touches a hazard (red) or a block (orange),
+        //    filled solid so it is easy to see why you died
         for (auto player : {m_player1, m_player2}) {
             if (!player || !player->isVisible()) continue;
             auto r = player->getObjectRect();
-            drawRect(r, shadow, 0.f, 3.6f);
-            drawRect(r, playerColor, 0.32f, 1.8f);
+
+            fillRect(r, playerColor, std::min(1.f, fillOpacity * 1.4f));
+            lineRect(r, shadow, 3.6f);
+            lineRect(r, playerColor, 1.8f);
+
+            if (!collisionZones) continue;
+            CCRect zone;
+            for (auto const& h : hazardRects) {
+                if (overlap(r, h, zone)) solidZone(zone, ccc4f(1.f, 0.1f, 0.1f, 0.9f));
+            }
+            for (auto const& b : solidRects) {
+                if (overlap(r, b, zone)) solidZone(zone, ccc4f(1.f, 0.55f, 0.1f, 0.9f));
+            }
         }
     }
 
@@ -2660,7 +2950,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
         for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             auto label = f->labels[i];
-            bool show = !clean && moded::on(moded::LABEL_SETTINGS[i]);
+            bool show = !clean && (moded::on(moded::LABEL_SETTINGS[i]) || (i == 17 && (moded::botRecording() || moded::botReplaying())));
             label->setVisible(show);
             if (!show) continue;
 

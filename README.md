@@ -16,7 +16,7 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 
 | Tab | Color | Content |
 |---|---|---|
-| Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail, Disable All Hacks. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Width, Trail Length, player / hazard / solid colors. Page 4 (Assist): Show Trajectory (+ length, fall path), Layout Mode. Page 5: FPS Bypass, FPS limit and presets |
+| Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail, Disable All Hacks. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Fill Opacity, Collision Zones, Outline width, Trail Length. Page 4 (Hitbox colors): player / hazard / solid colors. Page 5 (Assist): Show Trajectory (+ length, fall path), Layout Mode. Page 6: FPS Bypass, FPS limit and presets |
 | Decorate | normal | Page 1: Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Death Flash, Level Name Banner. Page 2 (Icon looks): Icon Opacity, Hide Icons, Rainbow Part, Rainbow Labels. Page 3 (Level looks): Rainbow Background, Rainbow Hitboxes, Hide Ground, Hide Background. Page 4 (Screen effects): Screen Dimmer, Level Tint (+ color, amount). Page 5 (Showcase looks): Cinematic Bars, Hide Attempt Label, Hide Percentage, Hide Practice Buttons. Page 6: Moded button color, opacity, size |
 | Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2 (Restart & Practice): Instant Restart, 0% Practice Complete, Auto Checkpoints (+ interval). Page 3 (Level messages): Death Percent Popup, Session Summary On Quit, Attempt Milestones, Percent Decimals, Clock 12-Hour. Page 4 (Account safety & battery): Safe Mode Lock, Hacks Off On Launch / Level Exit, Menu & Pause FPS Saver (+ Menu FPS). Page 5: Shadow Mode (black and white level), Hide Decoration |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio, Only Inside Levels |
@@ -51,12 +51,16 @@ All of these only change how the game looks. Rainbow Icon, Rainbow Labels and Ra
 
 Turn it on in **Safe**, page 2. Play a level in practice mode **without placing any checkpoint** (Auto Checkpoints must be off too): if you beat it from 0%, the run counts as a normal-mode completion. If you place a checkpoint, or an attempt starts from a checkpoint or start position, that attempt is a normal practice run and does not count. Safe Mode still blocks it while a hack is on.
 
+### Value picker
+
+Next to every number (FPS limit, speed, opacity, delays...) and every color or list there is a **"..."** button. It opens a window of ready-made values: tap one to set it. The **+** and **-** buttons are still there for fine changes.
+
 ### Showcase bot
 
 1. Open the pause menu, go to the **Bot** tab and turn **Record Macro** on, then restart the level.
 2. Play the level. If you die, the recording starts again from the next attempt.
-3. After you finish, pause and tap **Save Macro** (one macro per level name).
-4. Turn **Replay Macro** on (Record switches off) and restart the level: the recorded clicks are played back. Use the same FPS as when you recorded (FPS Bypass can lock it).
+3. When you reach the end of the level the macro is **saved by itself** (one macro per level name). You can also tap **Save Macro** from the pause menu at any time.
+4. Turn **Replay Macro** on (Record switches off) and restart the level: the saved macro of that level is loaded for you and the recorded clicks are played back. A message tells you what the bot is doing, and the Bot status label shows while it works. Use the same FPS as when you recorded (FPS Bypass can lock it).
 
 The bot counts game frames, so replays can drift on very long levels and do not support practice-mode checkpoints.
 
@@ -77,7 +81,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.2.0 by HoangPhuccGD loaded
+Moded v2.3.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 
