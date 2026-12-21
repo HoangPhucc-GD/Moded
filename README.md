@@ -17,8 +17,8 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 | Tab | Color | Content |
 |---|---|---|
 | Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail, Disable All Hacks. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Width, Trail Length, player / hazard / solid colors. Page 4 (Assist): Show Trajectory (+ length, fall path), Layout Mode. Page 5: FPS Bypass, FPS limit and presets |
-| Decorate | normal | Page 1: Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Button Opacity, Button Size. Page 2 (Icon looks): Icon Opacity, Hide Icons, Rainbow Part, Rainbow Labels. Page 3 (Level looks): Rainbow Background, Hide Ground, Hide Background. Page 4 (HUD): Hide Attempt Label, Hide Percentage, Hide Practice Buttons |
-| Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2 (Restart & Practice): Instant Restart, One Attempt Practice (+ on death), Auto Checkpoints (+ interval). Page 3 (Account safety): Safe Mode Lock, Hacks Off On Launch, Hacks Off On Level Exit. Page 4: Shadow Mode (black and white level), Hide Decoration |
+| Decorate | normal | Page 1: Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Death Flash, Level Name Banner. Page 2 (Icon looks): Icon Opacity, Hide Icons, Rainbow Part, Rainbow Labels. Page 3 (Level looks): Rainbow Background, Rainbow Hitboxes, Hide Ground, Hide Background. Page 4 (Screen effects): Screen Dimmer, Level Tint (+ color, amount). Page 5 (Showcase looks): Cinematic Bars, Hide Attempt Label, Hide Percentage, Hide Practice Buttons. Page 6: Moded button color, opacity, size |
+| Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2 (Restart & Practice): Instant Restart, 0% Practice Complete, Auto Checkpoints (+ interval). Page 3 (Level messages): Death Percent Popup, Session Summary On Quit, Attempt Milestones, Percent Decimals, Clock 12-Hour. Page 4 (Account safety & battery): Safe Mode Lock, Hacks Off On Launch / Level Exit, Menu & Pause FPS Saver (+ Menu FPS). Page 5: Shadow Mode (black and white level), Hide Decoration |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio, Only Inside Levels |
 | Bot | red | Showcase bot: Record Macro, Replay Macro, Save / Load / Clear Macro; page 2: Clean Screen On Replay, Auto Load Macro |
 | Labels | normal | 21 labels: FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run, Level Name, Attempt Time, Total Deaths, Max CPS, Attempt Clicks, Date, Frame Counter, Bot status, Position, Speed, Game mode. Tap *Edit* to change corner, size, opacity, color and font |
@@ -31,9 +31,11 @@ Everything is off by default, and the same options are also available in the Geo
 ### Safe helpers
 
 - **Instant Restart** (Safe, page 2) restarts the level the moment you die. It wins over Custom Respawn Time.
-- **One Attempt Practice** gives you a single attempt in practice mode. When you die, **On death** decides what happens: *Exit Practice* goes back to normal mode from the start, *Fresh Practice* stays in practice mode with the checkpoints removed.
-- **Auto Checkpoints** places a checkpoint every few seconds (1-10) while you are in practice mode.
-- **Safe Mode Lock** (page 3) asks for confirmation before Safe Mode is turned off in the Moded panel.
+- **0% Practice Complete** (page 2) counts a practice run that started at 0% and never placed a checkpoint as a normal completion (see below).
+- **Auto Checkpoints** places a checkpoint every few seconds (1-10) while you are in practice mode. It turns off 0% Practice Complete for that run, because a checkpoint was placed.
+- **Death Percent Popup**, **Session Summary On Quit**, **Attempt Milestones**, **Percent Decimals** and **Clock 12-Hour** (page 3) add small messages and formats while you play.
+- **Menu & Pause FPS Saver** (page 4) uses a low frame rate in menus and while paused, to save battery.
+- **Safe Mode Lock** (page 4) asks for confirmation before Safe Mode is turned off in the Moded panel.
 - **Hacks Off On Launch / Hacks Off On Level Exit** switch every hack off when the game starts or when you leave a level, so you never start playing with Noclip or SpeedHack on by mistake. Safe Mode still protects the level you are leaving.
 
 ### Decorate options
@@ -43,6 +45,11 @@ All of these only change how the game looks. Rainbow Icon, Rainbow Labels and Ra
 - **Icon Opacity**, **Hide Icons** (player 1, player 2 or both) and **Rainbow Part** (both colors, only the primary or only the secondary one).
 - **Rainbow Labels** colors the Moded labels, **Rainbow Background** colors the level background (restart the level after turning it off to get the original colors back).
 - **Hide Ground**, **Hide Background**, **Hide Attempt Label**, **Hide Percentage** and **Hide Practice Buttons**.
+- **Death Flash**, **Level Name Banner**, **Screen Dimmer**, **Level Tint**, **Cinematic Bars**, **Rainbow Hitboxes** and the **Moded button** color (or rainbow).
+
+### 0% Practice Complete
+
+Turn it on in **Safe**, page 2. Play a level in practice mode **without placing any checkpoint** (Auto Checkpoints must be off too): if you beat it from 0%, the run counts as a normal-mode completion. If you place a checkpoint, or an attempt starts from a checkpoint or start position, that attempt is a normal practice run and does not count. Safe Mode still blocks it while a hack is on.
 
 ### Showcase bot
 
@@ -70,7 +77,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.1.0 by HoangPhuccGD loaded
+Moded v2.2.0 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

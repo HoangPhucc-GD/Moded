@@ -101,6 +101,31 @@ namespace moded {
         return start;
     }
 
+    // numbers for the Session Summary shown when you quit a level from the pause menu
+    struct SessionStats {
+        int attempts = 0;
+        int deaths = 0;
+        float best = 0.f;
+        Clock::time_point start = Clock::now();
+    };
+
+    inline SessionStats& session() {
+        static SessionStats stats;
+        return stats;
+    }
+
+    inline void showSessionSummary() {
+        if (!on("session-summary")) return;
+        auto const& stats = session();
+        if (stats.attempts <= 0) return;
+        int total = static_cast<int>(std::chrono::duration<double>(Clock::now() - stats.start).count());
+        std::string time = total >= 3600
+            ? fmt::format("{}:{:02}:{:02}", total / 3600, (total / 60) % 60, total % 60)
+            : fmt::format("{:02}:{:02}", total / 60, total % 60);
+        auto text = fmt::format("Session: {} attempts, {} deaths, best {:.1f}%, {}", stats.attempts, stats.deaths, stats.best, time);
+        Notification::create(text, NotificationIcon::Success, 4.f)->show();
+    }
+
     // --- Showcase bot: records the clicks of one run and plays them back ---
     struct BotInput {
         int frame;  // frame of the attempt, counted by Moded
@@ -242,11 +267,15 @@ namespace moded {
         return ccc3(to8(r + m), to8(g + m), to8(b + m));
     }
 
-    // Hue (in degrees) of every rainbow effect (icon, labels, background): they share the Rainbow Speed setting
-    inline float rainbowHue() {
+    // Hue (in degrees) of every rainbow effect (icon, labels, hitboxes, background, button): they share the Rainbow Speed setting
+    inline float rainbowHue(float offset = 0.f) {
         double speedValue = Mod::get()->getSettingValue<double>("rainbow-speed");
         double t = std::chrono::duration<double>(Clock::now() - startTime()).count();
-        return static_cast<float>(std::fmod(t * 120.0 * speedValue, 360.0));
+        return static_cast<float>(std::fmod(t * 120.0 * speedValue + static_cast<double>(offset), 360.0));
+    }
+
+    inline ccColor4F toColor4F(ccColor3B const& c) {
+        return ccc4f(static_cast<float>(c.r) / 255.f, static_cast<float>(c.g) / 255.f, static_cast<float>(c.b) / 255.f, 1.f);
     }
 
     // --- Shadow Mode / Layout Mode helpers ---
@@ -266,7 +295,15 @@ namespace moded {
         for (auto child : CCArrayExt<CCNode*>(children)) tintTree(child, fixed, depth - 1);
     }
 
-    // --- FPS Bypass: set the frame interval, restore the original one when it is turned off ---
+    // true outside levels and while the pause menu is open
+    inline bool inMenuOrPause() {
+        if (!PlayLayer::get() && !LevelEditorLayer::get()) return true;
+        auto scene = CCDirector::get()->getRunningScene();
+        return scene && (scene->getChildByType<PauseLayer>(0) != nullptr ||
+                         scene->getChildByType<EditorPauseLayer>(0) != nullptr);
+    }
+
+    // --- FPS Bypass and Menu FPS Saver: set the frame interval, restore the original one when both are off ---
     inline void applyFps() {
         static bool applied = false;
         static double original = 1.0 / 60.0;
@@ -276,14 +313,21 @@ namespace moded {
         auto app = CCApplication::sharedApplication();
         if (!director || !app) return;
 
-        if (on("fps-bypass")) {
+        double want = 0.0;
+        if (on("menu-fps-saver") && inMenuOrPause()) {
+            double fps = std::clamp(static_cast<double>(Mod::get()->getSettingValue<int64_t>("menu-fps")), 15.0, 60.0);
+            want = 1.0 / fps;
+        } else if (on("fps-bypass")) {
+            double fps = std::clamp(static_cast<double>(Mod::get()->getSettingValue<int64_t>("fps-value")), 30.0, 1000.0);
+            want = 1.0 / fps;
+        }
+
+        if (want > 0.0) {
             if (!applied) {
                 original = director->getAnimationInterval();
                 applied = true;
-                log::info("Moded: FPS Bypass active");
+                log::info("Moded: custom frame rate active");
             }
-            double fps = std::clamp(static_cast<double>(Mod::get()->getSettingValue<int64_t>("fps-value")), 30.0, 1000.0);
-            double want = 1.0 / fps;
             if (current != want) {
                 current = want;
                 app->setAnimationInterval(want);
@@ -440,9 +484,12 @@ namespace moded {
     inline constexpr char const* HB_COLOR_NAMES[8] = {
         "Yellow", "Red", "Blue", "Cyan", "Green", "Pink", "Orange", "White",
     };
-    inline constexpr char const* PRACTICE_MODE_NAMES[2] = {"Exit Practice", "Fresh Practice"};
     inline constexpr char const* HIDE_ICON_NAMES[4] = {"Show All", "Hide P1", "Hide P2", "Hide Both"};
     inline constexpr char const* RAINBOW_PART_NAMES[3] = {"Both", "Primary", "Secondary"};
+
+    inline constexpr char const* BUTTON_COLOR_NAMES[9] = {
+        "White", "Cyan", "Pink", "Green", "Yellow", "Orange", "Purple", "Red", "Rainbow",
+    };
 
     struct Row {
         RowKind kind = RowKind::Toggle;
@@ -610,8 +657,8 @@ namespace moded {
                             mkToggle("rainbow-icon", "Rainbow Icon"),
                             mkStepper("rainbow-speed", "Rainbow speed", 0.1, 0.1, 5.0, 1, "x"),
                             mkToggle("no-death-effect", "No Death Effect"),
-                            mkStepper("button-opacity", "Button opacity", 10.0, 20.0, 100.0, 0, "%"),
-                            mkStepper("button-size", "Button size", 0.1, 0.5, 1.5, 1, "x"),
+                            mkToggle("death-flash", "Death Flash"),
+                            mkToggle("intro-banner", "Level Name Banner"),
                         },
                     },
                     {
@@ -627,16 +674,37 @@ namespace moded {
                         "Level looks - visual only",
                         {
                             mkToggle("rainbow-bg", "Rainbow Background"),
+                            mkToggle("rainbow-hitboxes", "Rainbow Hitboxes"),
                             mkToggle("hide-ground", "Hide Ground"),
                             mkToggle("hide-bg", "Hide Background"),
                         },
                     },
                     {
-                        "HUD - hide parts of the screen",
+                        "Screen effects",
                         {
+                            mkToggle("screen-dimmer", "Screen Dimmer"),
+                            mkStepper("dimmer-amount", "Dimmer amount", 10.0, 10.0, 80.0, 0, "%", true),
+                            mkToggle("level-tint", "Level Tint"),
+                            mkCycle("tint-color", "Tint color", HB_COLOR_NAMES, 8, true),
+                            mkStepper("tint-amount", "Tint amount", 5.0, 5.0, 60.0, 0, "%", true),
+                        },
+                    },
+                    {
+                        "Showcase looks - hide parts of the screen",
+                        {
+                            mkToggle("cinematic-bars", "Cinematic Bars"),
+                            mkStepper("bars-size", "Bars size", 2.0, 4.0, 20.0, 0, "%", true),
                             mkToggle("hide-attempt-label", "Hide Attempt Label"),
                             mkToggle("hide-percent", "Hide Percentage"),
                             mkToggle("hide-practice-buttons", "Hide Practice Buttons"),
+                        },
+                    },
+                    {
+                        "Moded button",
+                        {
+                            mkCycle("button-color", "Button color", BUTTON_COLOR_NAMES, 9),
+                            mkStepper("button-opacity", "Button opacity", 10.0, 20.0, 100.0, 0, "%"),
+                            mkStepper("button-size", "Button size", 0.1, 0.5, 1.5, 1, "x"),
                         },
                     },
                 },
@@ -661,18 +729,29 @@ namespace moded {
                         "Restart & Practice",
                         {
                             mkToggle("instant-restart", "Instant Restart"),
-                            mkToggle("practice-one-attempt", "One Attempt Practice"),
-                            mkCycle("practice-one-mode", "On death", PRACTICE_MODE_NAMES, 2),
+                            mkToggle("practice-zero-complete", "0% Practice Complete"),
                             mkToggle("auto-checkpoint", "Auto Checkpoints"),
                             mkStepper("auto-checkpoint-interval", "Checkpoint every", 0.5, 1.0, 10.0, 1, "s"),
                         },
                     },
                     {
-                        "Account safety",
+                        "Level messages",
+                        {
+                            mkToggle("death-popup", "Death Percent Popup"),
+                            mkToggle("session-summary", "Session Summary On Quit"),
+                            mkToggle("attempt-milestones", "Attempt Milestones"),
+                            mkStepper("percent-decimals", "Percent decimals", 1.0, 0.0, 3.0, 0, "", true),
+                            mkToggle("clock-12h", "Clock 12-Hour"),
+                        },
+                    },
+                    {
+                        "Account safety & battery",
                         {
                             mkToggle("safe-lock", "Safe Mode Lock"),
                             mkToggle("hacks-off-launch", "Hacks Off On Launch"),
                             mkToggle("hacks-off-exit", "Hacks Off On Level Exit"),
+                            mkToggle("menu-fps-saver", "Menu & Pause FPS Saver"),
+                            mkStepper("menu-fps", "Menu FPS", 5.0, 15.0, 60.0, 0, "", true),
                         },
                     },
                     {
@@ -748,6 +827,15 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.2.0", {
+                "0% Practice Complete replaces One Attempt Practice",
+                "Safe: Death Percent Popup, Session Summary on quit",
+                "Safe: Attempt Milestones, Percent Decimals, 12h clock",
+                "Safe: Menu & Pause FPS Saver (battery saver)",
+                "Decorate: Screen Dimmer, Level Tint, Cinematic Bars",
+                "Decorate: Death Flash, Level Name Banner",
+                "Decorate: Rainbow Hitboxes, Moded button color",
+            }},
             {"v2.1.0", {
                 "Safe: Instant Restart, One Attempt Practice",
                 "Safe: Auto Checkpoints in practice mode",
@@ -1523,6 +1611,10 @@ protected:
         float opacity = std::clamp(static_cast<float>(mod->getSettingValue<double>("button-opacity")), 20.f, 100.f);
         float size = std::clamp(static_cast<float>(mod->getSettingValue<double>("button-size")), 0.5f, 1.5f);
 
+        // Button color (the last choice is a rainbow that keeps moving)
+        int colorIndex = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("button-color")), 0, 8);
+        m_look->setColor(colorIndex == 8 ? moded::hsv(moded::rainbowHue(0.f)) : moded::paletteColor(colorIndex));
+
         if (opacity != m_appliedOpacity) {
             m_appliedOpacity = opacity;
             m_look->setOpacity(static_cast<GLubyte>(opacity * 255.f / 100.f));
@@ -1603,11 +1695,15 @@ class $modify(ModedPauseLayer, PauseLayer) {
 
     void onQuit(CCObject* sender) {
         if (!moded::on("confirm-exit")) {
+            moded::showSessionSummary();
             PauseLayer::onQuit(sender);
             return;
         }
         createQuickPopup("Exit", "Exit the level?", "No", "Yes", [this, sender](FLAlertLayer*, bool yes) {
-            if (yes) PauseLayer::onQuit(sender);
+            if (yes) {
+                moded::showSessionSummary();
+                PauseLayer::onQuit(sender);
+            }
         });
     }
 };
@@ -1696,6 +1792,15 @@ class $modify(ModedPlayLayer, PlayLayer) {
         // Noclip Flash: red tint that fades out
         CCLayerColor* flash = nullptr;
         float flashAlpha = 0.f;
+        ccColor3B flashColor = ccc3(255, 30, 30);
+        float bestBefore = 0.f;  // best percent of the session before this attempt started
+
+        // Decorate: Screen Dimmer, Level Tint and Cinematic Bars (created when first needed)
+        CCLayerColor* dimLayer = nullptr;
+        CCLayerColor* tintLayer = nullptr;
+        CCLayerColor* barTop = nullptr;
+        CCLayerColor* barBottom = nullptr;
+        float barsApplied = -1.f;
 
         // Shadow Mode / Layout Mode
         bool visualsActive = false;
@@ -1713,8 +1818,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
         bool forcedTest = false;
         bool originalTest = false;
 
-        // One Attempt Practice (true while Moded restarts the level itself) / Auto Checkpoints
-        bool practiceHandled = false;
+        // 0% Practice Complete (checked for every attempt) / Auto Checkpoints
+        bool checkpointPlaced = false;     // a checkpoint was placed during this attempt
+        float attemptStartPercent = 0.f;   // where this attempt started (0 = the beginning of the level)
+        bool forcedNormal = false;         // this run was switched from practice to normal mode
         float checkpointTimer = 0.f;
 
         // Decorate: what Moded keeps hidden or changed (so it can be given back)
@@ -1739,6 +1846,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();
+        moded::session() = moded::SessionStats{};
         moded::totalClicks() = 0;
         moded::attemptClicks() = 0;
         moded::maxCps() = 0;
@@ -1759,6 +1867,27 @@ class $modify(ModedPlayLayer, PlayLayer) {
             this->togglePracticeMode(true);
         }
 
+        // Level Name Banner: the level's name fades in and out at the top of the screen
+        if (moded::on("intro-banner") && m_uiLayer && m_level) {
+            std::string name = std::string(m_level->m_levelName);
+            if (!name.empty()) {
+                auto win = CCDirector::get()->getWinSize();
+                auto banner = CCLabelBMFont::create(name.c_str(), "goldFont.fnt");
+                banner->setScale(0.9f);
+                banner->limitLabelWidth(win.width * 0.8f, 0.9f, 0.2f);
+                banner->setPosition({win.width / 2.f, win.height * 0.78f});
+                banner->setOpacity(0);
+                banner->runAction(CCSequence::create(
+                    CCFadeIn::create(0.4f),
+                    CCDelayTime::create(1.6f),
+                    CCFadeOut::create(0.6f),
+                    CCRemoveSelf::create(),
+                    nullptr
+                ));
+                m_uiLayer->addChild(banner, 90);
+            }
+        }
+
         // Safe Mode Warning: tell the player at the start of a level if hacks are on
         if (moded::on("safe-warning") && moded::cheating()) {
             if (moded::on("safe-mode")) {
@@ -1772,21 +1901,23 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void resetLevel() {
         auto f = m_fields.self();
 
-        // One Attempt Practice: dying in practice mode ends the practice run.
-        // resetLevelFromStart() calls resetLevel() again, which then takes the normal path below.
-        if (!f->practiceHandled && moded::on("practice-one-attempt") && m_isPracticeMode && m_player1 && m_player1->m_isDead) {
-            f->practiceHandled = true;
-            if (Mod::get()->getSettingValue<int64_t>("practice-one-mode") == 0) {
-                this->togglePracticeMode(false);
-            }
-            this->resetLevelFromStart();
-            f->practiceHandled = false;
-            return;
+        // 0% Practice Complete made the last run a normal one: practice mode comes back for the next run
+        if (f->forcedNormal) {
+            m_isPracticeMode = true;
+            f->forcedNormal = false;
         }
 
         PlayLayer::resetLevel();
         f->attemptCount++;
+
+        // 0% Practice Complete: every attempt is judged from where it started
+        f->checkpointPlaced = false;
+        f->attemptStartPercent = this->getCurrentPercent();
         f->checkpointTimer = 0.f;
+        f->bestBefore = f->best;
+        if (moded::on("attempt-milestones") && f->attemptCount > 1 && f->attemptCount % 25 == 0) {
+            Notification::create(fmt::format("Attempt {}!", f->attemptCount), NotificationIcon::Success, 2.f)->show();
+        }
         f->trail.clear();
         f->attemptTime = 0.0;
         f->frameCount = 0;
@@ -1835,6 +1966,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         if (player && player->m_isDead && !f->deathCounted) {
             f->deathCounted = true;
             f->totalDeaths++;
+            this->onModedRealDeath();
         }
 
         // Instant Restart / Custom Respawn Time: replace the game's restart delay with our own
@@ -1860,10 +1992,40 @@ class $modify(ModedPlayLayer, PlayLayer) {
         if (moded::on("hacks-off-exit")) moded::disableHacks();
     }
 
-    // Safe Mode: a level completed with hacks on is not saved or submitted
+    // a real death (not one blocked by Noclip): Death Flash and the Death Percent Popup
+    void onModedRealDeath() {
+        auto f = m_fields.self();
+        if (moded::on("death-flash")) {
+            f->flashColor = ccc3(255, 255, 255);
+            f->flashAlpha = 0.6f;
+        }
+        if (moded::on("death-popup") && m_uiLayer) {
+            float percent = this->getCurrentPercent();
+            int decimals = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("percent-decimals")), 0, 3);
+            bool newBest = percent > f->bestBefore + 0.0001f;
+            std::string text = newBest ? fmt::format("New best! {:.{}f}%", percent, decimals)
+                                       : fmt::format("Died at {:.{}f}%", percent, decimals);
+            auto win = CCDirector::get()->getWinSize();
+            auto label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+            label->setScale(0.6f);
+            label->setColor(newBest ? ccc3(255, 225, 90) : ccc3(255, 255, 255));
+            label->setPosition({win.width / 2.f, win.height * 0.86f});
+            label->runAction(CCSequence::create(CCDelayTime::create(0.7f), CCFadeOut::create(0.4f), CCRemoveSelf::create(), nullptr));
+            m_uiLayer->addChild(label, 90);
+        }
+    }
+
+    // A checkpoint (placed by you or by Auto Checkpoints) means this attempt is a real practice run
+    void markCheckpoint() {
+        m_fields->checkpointPlaced = true;
+        PlayLayer::markCheckpoint();
+    }
+
+    // Safe Mode: a level completed with hacks on is not saved or submitted.
+    // 0% Practice Complete: a practice run that started at 0% and never placed a checkpoint counts as a normal completion.
     void levelComplete() {
+        auto f = m_fields.self();
         if (moded::on("safe-mode") && moded::cheating()) {
-            auto f = m_fields.self();
             if (!f->forcedTest) {
                 f->originalTest = m_isTestMode;
                 f->forcedTest = true;
@@ -1871,6 +2033,12 @@ class $modify(ModedPlayLayer, PlayLayer) {
             m_isTestMode = true;
             log::info("Moded Safe Mode: completion not saved");
             Notification::create("Moded Safe Mode: completion not saved", NotificationIcon::Warning, 3.f)->show();
+        } else if (moded::on("practice-zero-complete") && m_isPracticeMode && !m_isTestMode
+                   && !f->checkpointPlaced && f->attemptStartPercent < 0.5f) {
+            m_isPracticeMode = false;
+            f->forcedNormal = true;
+            log::info("Moded: 0% Practice Complete counted as a normal completion");
+            Notification::create("0% Practice Complete: counted as a normal completion", NotificationIcon::Success, 3.f)->show();
         }
         PlayLayer::levelComplete();
     }
@@ -1886,7 +2054,18 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedRainbow();
         this->updateModedCheckpoints(dt);
         this->updateModedDecorate();
+        this->updateModedScreenFx();
         this->updateModedLabels();
+        this->updateModedSession();
+    }
+
+    // numbers for the Session Summary (shown when quitting from the pause menu)
+    void updateModedSession() {
+        auto f = m_fields.self();
+        auto& stats = moded::session();
+        stats.attempts = f->attemptCount;
+        stats.deaths = f->totalDeaths;
+        stats.best = f->best;
     }
 
     // --- Attempt time / frame counter (only while alive) ---
@@ -1921,7 +2100,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
             f->deadFrames++;
             if (!f->wasHit) {
                 f->deaths++;
-                if (moded::on("noclip-flash")) f->flashAlpha = 0.5f;
+                if (moded::on("noclip-flash")) {
+                    f->flashColor = ccc3(255, 30, 30);
+                    f->flashAlpha = 0.5f;
+                }
             }
         }
         f->wasHit = hit;
@@ -1953,6 +2135,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
 
         f->flash->setVisible(true);
+        f->flash->setColor(f->flashColor);
         f->flash->setOpacity(static_cast<GLubyte>(std::clamp(f->flashAlpha, 0.f, 1.f) * 255.f));
         f->flashAlpha -= 0.04f;
     }
@@ -1993,6 +2176,12 @@ class $modify(ModedPlayLayer, PlayLayer) {
         ccColor4F playerColor = moded::hitboxColor(static_cast<int>(mod->getSettingValue<int64_t>("hitbox-player-color")));
         ccColor4F hazardColor = moded::hitboxColor(static_cast<int>(mod->getSettingValue<int64_t>("hitbox-hazard-color")));
         ccColor4F solidColor = moded::hitboxColor(static_cast<int>(mod->getSettingValue<int64_t>("hitbox-solid-color")));
+
+        if (moded::on("rainbow-hitboxes")) {
+            playerColor = moded::toColor4F(moded::hsv(moded::rainbowHue(0.f)));
+            hazardColor = moded::toColor4F(moded::hsv(moded::rainbowHue(120.f)));
+            solidColor = moded::toColor4F(moded::hsv(moded::rainbowHue(240.f)));
+        }
 
         auto drawRect = [node, widthMul, fill](CCRect const& r, ccColor4F border, float fillAlpha, float width) {
             CCPoint pts[4] = {
@@ -2214,6 +2403,63 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
     }
 
+    // --- Decorate: Screen Dimmer, Level Tint and Cinematic Bars (plain colored layers over the level) ---
+    void updateModedScreenFx() {
+        auto f = m_fields.self();
+        bool dim = moded::on("screen-dimmer");
+        bool tint = moded::on("level-tint");
+        bool bars = moded::on("cinematic-bars");
+
+        if (!f->dimLayer) {
+            if (!dim && !tint && !bars) return;
+            if (!m_uiLayer) return;
+            auto size = CCDirector::get()->getWinSize();
+            // negative z: behind the buttons and labels of the UI layer, above the level
+            auto make = [&](ccColor4B color, float height, float y, int z) {
+                auto layer = CCLayerColor::create(color, size.width, height);
+                layer->setPosition({0.f, y});
+                layer->setVisible(false);
+                m_uiLayer->addChild(layer, z);
+                return layer;
+            };
+            f->tintLayer = make(ccc4(255, 255, 255, 0), size.height, 0.f, -10);
+            f->dimLayer = make(ccc4(0, 0, 0, 0), size.height, 0.f, -9);
+            f->barTop = make(ccc4(0, 0, 0, 255), 1.f, size.height - 1.f, -8);
+            f->barBottom = make(ccc4(0, 0, 0, 255), 1.f, 0.f, -8);
+            log::info("Moded: screen effect layers created");
+        }
+
+        auto mod = Mod::get();
+        auto win = CCDirector::get()->getWinSize();
+
+        f->dimLayer->setVisible(dim);
+        if (dim) {
+            int amount = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("dimmer-amount")), 10, 80);
+            f->dimLayer->setOpacity(static_cast<GLubyte>(amount * 255 / 100));
+        }
+
+        f->tintLayer->setVisible(tint);
+        if (tint) {
+            int amount = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("tint-amount")), 5, 60);
+            int index = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("tint-color")), 0, 7);
+            f->tintLayer->setColor(moded::hitboxColor3(index));
+            f->tintLayer->setOpacity(static_cast<GLubyte>(amount * 255 / 100));
+        }
+
+        f->barTop->setVisible(bars);
+        f->barBottom->setVisible(bars);
+        if (bars) {
+            int percent = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("bars-size")), 4, 20);
+            float height = win.height * static_cast<float>(percent) / 100.f;
+            if (height != f->barsApplied) {
+                f->barsApplied = height;
+                f->barTop->setContentSize(CCSize(win.width, height));
+                f->barTop->setPosition({0.f, win.height - height});
+                f->barBottom->setContentSize(CCSize(win.width, height));
+            }
+        }
+    }
+
     // --- Rainbow Icon: cycles the icon colors through the whole spectrum ---
     void updateModedRainbow() {
         if (!moded::on("rainbow-icon")) return;
@@ -2337,11 +2583,20 @@ class $modify(ModedPlayLayer, PlayLayer) {
             case 0: return f->fpsText;
             case 1: return fmt::format("CPS: {}", moded::cps());
             case 2: return fmt::format("Attempt: {}", std::max(1, f->attemptCount));
-            case 3: return fmt::format("{:.2f}%", percent);
+            case 3: {
+                int decimals = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("percent-decimals")), 0, 3);
+                return fmt::format("{:.{}f}%", percent, decimals);
+            }
             case 4: {
                 std::time_t t = std::time(nullptr);
                 std::tm const* lt = std::localtime(&t);
-                return lt ? fmt::format("{:02}:{:02}", lt->tm_hour, lt->tm_min) : std::string("--:--");
+                if (!lt) return std::string("--:--");
+                if (moded::on("clock-12h")) {
+                    int hour = lt->tm_hour % 12;
+                    if (hour == 0) hour = 12;
+                    return fmt::format("{}:{:02} {}", hour, lt->tm_min, lt->tm_hour >= 12 ? "PM" : "AM");
+                }
+                return fmt::format("{:02}:{:02}", lt->tm_hour, lt->tm_min);
             }
             case 5: return fmt::format("Accuracy: {:.2f}%", this->modedAccuracy());
             case 6: return fmt::format("Deaths: {}", f->deaths);
@@ -2400,7 +2655,6 @@ class $modify(ModedPlayLayer, PlayLayer) {
         auto win = CCDirector::get()->getWinSize();
         float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
         bool clean = moded::botReplaying() && moded::on("bot-clean");  // Showcase: no Moded labels
-
         bool rainbowLabels = moded::on("rainbow-labels");
         float labelHue = moded::rainbowHue();
 

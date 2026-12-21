@@ -9,8 +9,8 @@ Tap the Moded logo button to open the Moded panel. It hides while you play and s
 Tabs with many options have pages: use the **<** and **>** buttons in the bottom corners.
 
 - **Hacks** (red) - Safe Mode, Noclip (per player, accuracy, Auto-Kill, flash), Show Hitboxes, Hitbox Trail, hitbox colors and thickness, Show Trajectory, Layout Mode, FPS Bypass, Disable All Hacks. May get you banned.
-- **Decorate** - Unlock All Icons & Colors, Rainbow Icon (with part), Rainbow Labels, Rainbow Background, Icon Opacity, Hide Icons, Hide Ground / Background, hide Attempt Label, Percentage and Practice Buttons, No Death Effect, button opacity and size. Visual only.
-- **Safe** - Confirm Restart, Confirm Exit, Auto Practice Mode, Instant Restart, One Attempt Practice, Auto Checkpoints, Safe Mode Lock, Hacks Off On Launch / Level Exit, Hitboxes On Death, Custom Respawn Time, Shadow Mode (black and white level).
+- **Decorate** - Unlock All Icons & Colors, Rainbow Icon (with part), Rainbow Labels, Rainbow Background, Rainbow Hitboxes, Icon Opacity, Hide Icons, Hide Ground / Background, Hide Attempt Label / Percentage / Practice Buttons, Death Flash, Level Name Banner, Screen Dimmer, Level Tint, Cinematic Bars, button color, opacity and size. Visual only.
+- **Safe** - Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time, Instant Restart, 0% Practice Complete (a practice run from 0% with no checkpoint counts as a normal completion), Auto Checkpoints, Death Percent Popup, Session Summary, Attempt Milestones, Percent Decimals, Clock 12-Hour, Safe Mode Lock, Hacks Off On Launch / Level Exit, Menu & Pause FPS Saver, Shadow Mode.
 - **SpeedHack** (red) - speed multiplier with presets, SpeedHack Audio, speed only inside levels. May get you banned.
 - **Bot** (red) - showcase bot: record your clicks, save one macro per level and replay it. May get you banned.
 - **Labels** - 21 labels, including FPS, CPS, Noclip Accuracy, Attempt Time, Total Deaths, Max CPS, Position, Speed and Game mode. Choose the corner, size, opacity, color and font of each one.

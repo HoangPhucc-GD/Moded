@@ -1,5 +1,33 @@
 # Moded Changelog
 
+## v2.2.0
+
+**0% Practice Complete** replaces One Attempt Practice, and the Safe and Decorate tabs get a lot more options. Safe now has 5 pages and Decorate has 6 pages, each with its own title.
+
+**Practice**
+- **0% Practice Complete** (Safe, page 2): if you beat a level in practice mode **from 0%** and **never placed a checkpoint** in that attempt, the run is counted as a normal-mode completion (progress, stars and orbs are saved as in normal mode). A checkpoint placed by you or by **Auto Checkpoints**, or an attempt that started from a checkpoint or a start position, does not count. Safe Mode still blocks it while hacks are on. A message tells you when a run was counted, and practice mode comes back for the next run
+- One Attempt Practice (and its *On death* setting) was removed
+
+**Safe**
+- **Death Percent Popup**: shows where you died at the top of the screen, and says *New best!* when you beat your best of the session
+- **Session Summary On Quit**: when you quit from the pause menu, a message shows your attempts, deaths, best percent and time
+- **Attempt Milestones**: a message every 25 attempts
+- **Percent Decimals** (0-3) for the Percentage label and the popup, and **Clock 12-Hour** (AM / PM) for the Clock label
+- **Menu & Pause FPS Saver** (with a Menu FPS setting, 15-60): a low frame rate in menus and while paused, to save battery. It works together with FPS Bypass, which still applies inside levels
+- Restart & Practice, Account safety (with the battery saver) and Shadow Mode are separate pages
+
+**Decorate** (all visual only)
+- **Death Flash**: the screen flashes white when you die
+- **Level Name Banner**: the level's name fades in and out when the level starts
+- **Screen effects** (page 4): **Screen Dimmer** (10-80%) and **Level Tint** (8 colors, 5-60%)
+- **Cinematic Bars** (4-20% of the screen) on the *Showcase looks* page, together with Hide Attempt Label, Hide Percentage and Hide Practice Buttons
+- **Rainbow Hitboxes** (page 3, with Rainbow Background, Hide Ground and Hide Background)
+- **Moded button** (page 6): button color (White, Cyan, Pink, Green, Yellow, Orange, Purple, Red or Rainbow), plus the opacity and size that were already there
+
+**Other**
+- The Info tab counts the new options automatically
+- All new options are also available in the Geode mod settings
+
 ## v2.1.0
 
 More Safe and Decorate options. The Safe tab now has 4 pages and the Decorate tab 4 pages, each with its own title.

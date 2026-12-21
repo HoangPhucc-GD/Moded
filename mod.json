@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.1.0",
+	"version": "v2.2.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, One Attempt Practice, Auto Checkpoints, rainbow and hide options, Noclip options, hitbox colors and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, 0% Practice Complete, Auto Checkpoints, screen effects, level messages, rainbow and hide options, Noclip options, hitbox colors and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -174,19 +174,11 @@
 			"name": "Instant Restart",
 			"description": "Restart the level the moment you die (no respawn delay). Takes priority over Custom Respawn Time."
 		},
-		"practice-one-attempt": {
+		"practice-zero-complete": {
 			"type": "bool",
 			"default": false,
-			"name": "One Attempt Practice",
-			"description": "In practice mode you get a single attempt: when you die, the practice run ends (see the option below)."
-		},
-		"practice-one-mode": {
-			"type": "int",
-			"default": 0,
-			"min": 0,
-			"max": 1,
-			"name": "One Attempt: On Death",
-			"description": "What happens when you die with One Attempt Practice on. 0 Exit Practice (back to normal mode from the start), 1 Fresh Practice (stay in practice mode, checkpoints removed, start again)."
+			"name": "0% Practice Complete",
+			"description": "If you beat a level in practice mode from 0% without placing any checkpoint (Auto Checkpoints counts as placing one), the run is counted as a normal-mode completion. Safe Mode still blocks it while hacks are on."
 		},
 		"auto-checkpoint": {
 			"type": "bool",
@@ -555,6 +547,128 @@
 			"default": false,
 			"name": "Game Mode Label",
 			"description": "Show the current game mode: cube, ship, ball, UFO, wave, robot or spider."
+		},
+		"death-popup": {
+			"type": "bool",
+			"default": false,
+			"name": "Death Percent Popup",
+			"description": "Show the percent where you died at the top of the screen, and tell you when it is a new best of the session."
+		},
+		"session-summary": {
+			"type": "bool",
+			"default": false,
+			"name": "Session Summary On Quit",
+			"description": "When you quit a level from the pause menu, show attempts, deaths, best percent and time of the session."
+		},
+		"attempt-milestones": {
+			"type": "bool",
+			"default": false,
+			"name": "Attempt Milestones",
+			"description": "Show a message every 25 attempts."
+		},
+		"percent-decimals": {
+			"type": "int",
+			"default": 2,
+			"min": 0,
+			"max": 3,
+			"name": "Percent Decimals",
+			"description": "Decimals of the Percentage label and the Death Percent Popup."
+		},
+		"clock-12h": {
+			"type": "bool",
+			"default": false,
+			"name": "Clock 12-Hour",
+			"description": "The Clock label uses AM / PM."
+		},
+		"menu-fps-saver": {
+			"type": "bool",
+			"default": false,
+			"name": "Menu & Pause FPS Saver",
+			"description": "Use a low frame rate in menus and while the game is paused to save battery."
+		},
+		"menu-fps": {
+			"type": "int",
+			"default": 30,
+			"min": 15,
+			"max": 60,
+			"name": "Menu FPS",
+			"description": "Frame rate used by the Menu & Pause FPS Saver."
+		},
+		"death-flash": {
+			"type": "bool",
+			"default": false,
+			"name": "Death Flash",
+			"description": "Flash the screen white when you die. Visual only."
+		},
+		"intro-banner": {
+			"type": "bool",
+			"default": false,
+			"name": "Level Name Banner",
+			"description": "Show the name of the level at the top of the screen when it starts. Visual only."
+		},
+		"screen-dimmer": {
+			"type": "bool",
+			"default": false,
+			"name": "Screen Dimmer",
+			"description": "Darken the level with a black layer. Visual only."
+		},
+		"dimmer-amount": {
+			"type": "int",
+			"default": 30,
+			"min": 10,
+			"max": 80,
+			"name": "Dimmer Amount",
+			"description": "How dark the Screen Dimmer is (%)."
+		},
+		"level-tint": {
+			"type": "bool",
+			"default": false,
+			"name": "Level Tint",
+			"description": "Cover the level with a colored layer. Visual only."
+		},
+		"tint-color": {
+			"type": "int",
+			"default": 2,
+			"min": 0,
+			"max": 7,
+			"name": "Tint Color",
+			"description": "0 Yellow, 1 Red, 2 Blue, 3 Cyan, 4 Green, 5 Pink, 6 Orange, 7 White."
+		},
+		"tint-amount": {
+			"type": "int",
+			"default": 20,
+			"min": 5,
+			"max": 60,
+			"name": "Tint Amount",
+			"description": "How strong the Level Tint is (%)."
+		},
+		"cinematic-bars": {
+			"type": "bool",
+			"default": false,
+			"name": "Cinematic Bars",
+			"description": "Black bars at the top and bottom of the screen, like a movie. Visual only."
+		},
+		"bars-size": {
+			"type": "int",
+			"default": 10,
+			"min": 4,
+			"max": 20,
+			"name": "Bars Size",
+			"description": "Height of each Cinematic Bar (% of the screen)."
+		},
+		"rainbow-hitboxes": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Hitboxes",
+			"description": "The hitboxes drawn by Moded change color like a rainbow. Visual only."
+		},
+		"button-color": {
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 8,
+			"name": "Moded Button Color",
+			"description": "0 White, 1 Cyan, 2 Pink, 3 Green, 4 Yellow, 5 Orange, 6 Purple, 7 Red, 8 Rainbow."
 		}
 	},
 	"resources": {
