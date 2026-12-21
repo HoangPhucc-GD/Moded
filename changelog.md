@@ -1,5 +1,26 @@
 # Moded Changelog
 
+## v2.1.0
+
+More Safe and Decorate options. The Safe tab now has 4 pages and the Decorate tab 4 pages, each with its own title.
+
+**Safe**
+- **Instant Restart** (page 2): the level restarts the moment you die. It takes priority over Custom Respawn Time
+- **One Attempt Practice**: in practice mode you get a single attempt. **On death** chooses *Exit Practice* (back to normal mode from the start) or *Fresh Practice* (stay in practice mode, checkpoints removed)
+- **Auto Checkpoints**: in practice mode a checkpoint is placed every few seconds (**Checkpoint every**, 1-10 s)
+- **Safe Mode Lock** (page 3): asks for confirmation before Safe Mode is turned off in the Moded panel
+- **Hacks Off On Launch**: every hack is switched off when the game starts
+- **Hacks Off On Level Exit**: every hack is switched off when you leave a level (Safe Mode still protects the level you are leaving)
+- Shadow Mode moved to page 4
+
+**Decorate** (all visual only)
+- **Icon Opacity** (page 2), **Hide Icons** (Show All / Hide P1 / Hide P2 / Hide Both) and **Rainbow Part** (Both / Primary / Secondary)
+- **Rainbow Labels**: the Moded labels cycle through the rainbow
+- **Rainbow Background** (page 3): the level background cycles through the rainbow. Restart the level after turning it off to get the original colors back
+- **Hide Ground** and **Hide Background**
+- **HUD** (page 4): **Hide Attempt Label**, **Hide Percentage** and **Hide Practice Buttons**
+- Rainbow Icon, Rainbow Labels and Rainbow Background all use the same Rainbow speed
+
 ## v2.0.1
 
 - Fixed the build error on Android: the Bot's macro saving used file paths that the Geode 6 SDK does not accept

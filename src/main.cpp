@@ -53,6 +53,10 @@ namespace moded {
         "bot-record", "bot-replay", "fps-bypass", "speedhack",
     };
 
+    inline void disableHacks() {
+        for (auto id : HACK_IDS) Mod::get()->setSettingValue<bool>(id, false);
+    }
+
     // --- click tracking for the CPS and Clicks labels ---
     using Clock = std::chrono::steady_clock;
 
@@ -238,6 +242,13 @@ namespace moded {
         return ccc3(to8(r + m), to8(g + m), to8(b + m));
     }
 
+    // Hue (in degrees) of every rainbow effect (icon, labels, background): they share the Rainbow Speed setting
+    inline float rainbowHue() {
+        double speedValue = Mod::get()->getSettingValue<double>("rainbow-speed");
+        double t = std::chrono::duration<double>(Clock::now() - startTime()).count();
+        return static_cast<float>(std::fmod(t * 120.0 * speedValue, 360.0));
+    }
+
     // --- Shadow Mode / Layout Mode helpers ---
     inline ccColor3B grayOf(ccColor3B const& c) {
         auto g = static_cast<GLubyte>(std::clamp(0.299f * c.r + 0.587f * c.g + 0.114f * c.b, 0.f, 255.f));
@@ -400,6 +411,27 @@ namespace moded {
         return label;
     }
 
+    // --- Decorate: hiding parts of the screen ---
+    // A node that Moded keeps hidden. It remembers how the node was, so it can be given back.
+    struct HiddenNode {
+        bool active = false;
+        bool original = true;
+    };
+
+    inline void hideNode(CCNode* node, bool hide, HiddenNode& state) {
+        if (!node) return;
+        if (hide) {
+            if (!state.active) {
+                state.original = node->isVisible();
+                state.active = true;
+            }
+            if (node->isVisible()) node->setVisible(false);
+        } else if (state.active) {
+            state.active = false;
+            node->setVisible(state.original);
+        }
+    }
+
     // BEGIN-UI-DATA (plain C++ only, no Geode types)
     // --- panel pages: every tab is a list of pages, every page a header + a list of rows ---
     enum class RowKind { Toggle, Stepper, Presets, Cycle, Action };
@@ -408,6 +440,9 @@ namespace moded {
     inline constexpr char const* HB_COLOR_NAMES[8] = {
         "Yellow", "Red", "Blue", "Cyan", "Green", "Pink", "Orange", "White",
     };
+    inline constexpr char const* PRACTICE_MODE_NAMES[2] = {"Exit Practice", "Fresh Practice"};
+    inline constexpr char const* HIDE_ICON_NAMES[4] = {"Show All", "Hide P1", "Hide P2", "Hide Both"};
+    inline constexpr char const* RAINBOW_PART_NAMES[3] = {"Both", "Primary", "Secondary"};
 
     struct Row {
         RowKind kind = RowKind::Toggle;
@@ -579,6 +614,31 @@ namespace moded {
                             mkStepper("button-size", "Button size", 0.1, 0.5, 1.5, 1, "x"),
                         },
                     },
+                    {
+                        "Icon looks - visual only",
+                        {
+                            mkStepper("icon-opacity", "Icon opacity", 10.0, 10.0, 100.0, 0, "%"),
+                            mkCycle("hide-icons", "Hide icons", HIDE_ICON_NAMES, 4),
+                            mkCycle("rainbow-part", "Rainbow part", RAINBOW_PART_NAMES, 3),
+                            mkToggle("rainbow-labels", "Rainbow Labels"),
+                        },
+                    },
+                    {
+                        "Level looks - visual only",
+                        {
+                            mkToggle("rainbow-bg", "Rainbow Background"),
+                            mkToggle("hide-ground", "Hide Ground"),
+                            mkToggle("hide-bg", "Hide Background"),
+                        },
+                    },
+                    {
+                        "HUD - hide parts of the screen",
+                        {
+                            mkToggle("hide-attempt-label", "Hide Attempt Label"),
+                            mkToggle("hide-percent", "Hide Percentage"),
+                            mkToggle("hide-practice-buttons", "Hide Practice Buttons"),
+                        },
+                    },
                 },
             },
             // 2 - Safe
@@ -595,6 +655,24 @@ namespace moded {
                             mkToggle("hitboxes-on-death", "Hitboxes On Death"),
                             mkToggle("respawn-custom", "Custom Respawn Time"),
                             mkStepper("respawn-time", "Respawn delay", 0.05, 0.0, 2.0, 2, "s"),
+                        },
+                    },
+                    {
+                        "Restart & Practice",
+                        {
+                            mkToggle("instant-restart", "Instant Restart"),
+                            mkToggle("practice-one-attempt", "One Attempt Practice"),
+                            mkCycle("practice-one-mode", "On death", PRACTICE_MODE_NAMES, 2),
+                            mkToggle("auto-checkpoint", "Auto Checkpoints"),
+                            mkStepper("auto-checkpoint-interval", "Checkpoint every", 0.5, 1.0, 10.0, 1, "s"),
+                        },
+                    },
+                    {
+                        "Account safety",
+                        {
+                            mkToggle("safe-lock", "Safe Mode Lock"),
+                            mkToggle("hacks-off-launch", "Hacks Off On Launch"),
+                            mkToggle("hacks-off-exit", "Hacks Off On Level Exit"),
                         },
                     },
                     {
@@ -670,6 +748,15 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.1.0", {
+                "Safe: Instant Restart, One Attempt Practice",
+                "Safe: Auto Checkpoints in practice mode",
+                "Safe: Safe Mode Lock, Hacks Off On Launch / Exit",
+                "Decorate: Icon Opacity, Hide Icons, Rainbow Part",
+                "Decorate: Rainbow Labels, Rainbow Background",
+                "Decorate: Hide Ground / Background",
+                "Decorate: hide Attempt, Percentage, Practice buttons",
+            }},
             {"v2.0.1", {
                 "Fixed the Android build error (Bot macro saving)",
                 "Macros now live in the mod's saved data",
@@ -781,6 +868,7 @@ namespace moded {
 $on_mod(Loaded) {
     moded::startTime();
     moded::loadStyles();
+    if (moded::on("hacks-off-launch")) moded::disableHacks();
     log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
     log::info("Join the community: {}", moded::DISCORD);
 }
@@ -1206,6 +1294,24 @@ protected:
         // GD flips the toggler after the callback, so the new value is the opposite of the current state
         bool value = !toggler->isToggled();
         std::string id = toggler->getID();
+
+        // Safe Mode Lock: ask before Safe Mode is turned off
+        if (!value && id == "safe-mode" && moded::on("safe-lock")) {
+            this->rebuildNextFrame();  // puts the switch back until the player confirms
+            Ref<ModedPopup> self = this;
+            createQuickPopup(
+                "Safe Mode",
+                "Turn Safe Mode off? Progress made with hacks on can then be saved to your account.",
+                "Keep On", "Turn Off",
+                [self](FLAlertLayer*, bool off) {
+                    if (!off) return;
+                    Mod::get()->setSettingValue<bool>("safe-mode", false);
+                    self->rebuildNextFrame();
+                }
+            );
+            return;
+        }
+
         Mod::get()->setSettingValue<bool>(id, value);
 
         // the bot either records or replays, never both
@@ -1607,6 +1713,22 @@ class $modify(ModedPlayLayer, PlayLayer) {
         bool forcedTest = false;
         bool originalTest = false;
 
+        // One Attempt Practice (true while Moded restarts the level itself) / Auto Checkpoints
+        bool practiceHandled = false;
+        float checkpointTimer = 0.f;
+
+        // Decorate: what Moded keeps hidden or changed (so it can be given back)
+        moded::HiddenNode hideAttempt;
+        moded::HiddenNode hidePercent;
+        moded::HiddenNode hideGround1;
+        moded::HiddenNode hideGround2;
+        moded::HiddenNode hideBackground;
+        moded::HiddenNode hideMiddleground;
+        bool iconHidden1 = false;
+        bool iconHidden2 = false;
+        bool iconFaded = false;
+        bool practiceButtonsHidden = false;
+
         CCDrawNode* hitboxNode = nullptr;
         std::deque<CCRect> trail;
 
@@ -1648,9 +1770,23 @@ class $modify(ModedPlayLayer, PlayLayer) {
     }
 
     void resetLevel() {
-        PlayLayer::resetLevel();
         auto f = m_fields.self();
+
+        // One Attempt Practice: dying in practice mode ends the practice run.
+        // resetLevelFromStart() calls resetLevel() again, which then takes the normal path below.
+        if (!f->practiceHandled && moded::on("practice-one-attempt") && m_isPracticeMode && m_player1 && m_player1->m_isDead) {
+            f->practiceHandled = true;
+            if (Mod::get()->getSettingValue<int64_t>("practice-one-mode") == 0) {
+                this->togglePracticeMode(false);
+            }
+            this->resetLevelFromStart();
+            f->practiceHandled = false;
+            return;
+        }
+
+        PlayLayer::resetLevel();
         f->attemptCount++;
+        f->checkpointTimer = 0.f;
         f->trail.clear();
         f->attemptTime = 0.0;
         f->frameCount = 0;
@@ -1701,9 +1837,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
             f->totalDeaths++;
         }
 
-        // Custom Respawn Time: replace the game's restart delay with our own
-        if (moded::on("respawn-custom") && !f->respawnQueued && player && player->m_isDead && (object != m_anticheatSpike || f->autoKilling)) {
-            float delay = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("respawn-time")), 0.f, 2.f);
+        // Instant Restart / Custom Respawn Time: replace the game's restart delay with our own
+        bool instant = moded::on("instant-restart");
+        if ((instant || moded::on("respawn-custom")) && !f->respawnQueued && player && player->m_isDead && (object != m_anticheatSpike || f->autoKilling)) {
+            float delay = instant ? 0.f : std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("respawn-time")), 0.f, 2.f);
             f->respawnQueued = true;
             this->stopActionByTag(0x10);
             auto action = CCSequence::create(
@@ -1714,6 +1851,13 @@ class $modify(ModedPlayLayer, PlayLayer) {
             action->setTag(0x10);
             this->runAction(action);
         }
+    }
+
+    // Hacks Off On Level Exit: switched off after the game has finished with the level,
+    // so Safe Mode still protects the level that is being left
+    void onQuit() {
+        PlayLayer::onQuit();
+        if (moded::on("hacks-off-exit")) moded::disableHacks();
     }
 
     // Safe Mode: a level completed with hacks on is not saved or submitted
@@ -1740,6 +1884,8 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedTrajectory(dt);
         this->updateModedVisuals();
         this->updateModedRainbow();
+        this->updateModedCheckpoints(dt);
+        this->updateModedDecorate();
         this->updateModedLabels();
     }
 
@@ -2072,16 +2218,102 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void updateModedRainbow() {
         if (!moded::on("rainbow-icon")) return;
 
-        double speedValue = Mod::get()->getSettingValue<double>("rainbow-speed");
-        double t = std::chrono::duration<double>(moded::Clock::now() - moded::startTime()).count();
-        float hue = static_cast<float>(std::fmod(t * 120.0 * speedValue, 360.0));
+        float hue = moded::rainbowHue();
         auto first = moded::hsv(hue);
         auto second = moded::hsv(hue + 120.f);
+        int part = static_cast<int>(Mod::get()->getSettingValue<int64_t>("rainbow-part"));  // 0 both, 1 primary, 2 secondary
 
         for (auto player : {m_player1, m_player2}) {
             if (!player) continue;
-            player->setColor(first);
-            player->setSecondColor(second);
+            if (part != 2) player->setColor(first);
+            if (part != 1) player->setSecondColor(second);
+        }
+    }
+
+    // --- Auto Checkpoints (Safe): in practice mode, a checkpoint every few seconds ---
+    void updateModedCheckpoints(float dt) {
+        auto f = m_fields.self();
+        if (!moded::on("auto-checkpoint") || !m_isPracticeMode || !m_player1 || m_player1->m_isDead || m_hasCompletedLevel) {
+            f->checkpointTimer = 0.f;
+            return;
+        }
+
+        float interval = std::clamp(static_cast<float>(Mod::get()->getSettingValue<double>("auto-checkpoint-interval")), 1.f, 10.f);
+        f->checkpointTimer += dt;
+        if (f->checkpointTimer >= interval) {
+            f->checkpointTimer = 0.f;
+            this->markCheckpoint();
+        }
+    }
+
+    // --- Decorate: icon opacity, hidden icons, rainbow background, hidden ground / background / HUD parts.
+    // Everything here is visual only; what Moded hides or changes is given back when the option is turned off. ---
+    void updateModedDecorate() {
+        auto f = m_fields.self();
+        auto mod = Mod::get();
+
+        // hidden icons: 0 show all, 1 hide player 1, 2 hide player 2, 3 hide both
+        int hideIcons = static_cast<int>(mod->getSettingValue<int64_t>("hide-icons"));
+        bool hide1 = hideIcons == 1 || hideIcons == 3;
+        bool hide2 = hideIcons == 2 || hideIcons == 3;
+        if (m_player1) {
+            if (hide1) {
+                m_player1->setVisible(false);
+                f->iconHidden1 = true;
+            } else if (f->iconHidden1) {
+                f->iconHidden1 = false;
+                if (!m_player1->m_isDead) m_player1->setVisible(true);
+            }
+        }
+        if (m_player2) {
+            if (hide2) {
+                m_player2->setVisible(false);
+                f->iconHidden2 = true;
+            } else if (f->iconHidden2) {
+                f->iconHidden2 = false;
+                m_player2->setVisible(m_gameState.m_isDualMode);
+            }
+        }
+
+        // icon opacity
+        float opacity = std::clamp(static_cast<float>(mod->getSettingValue<double>("icon-opacity")), 10.f, 100.f);
+        if (opacity < 99.5f) {
+            auto value = static_cast<GLubyte>(opacity * 255.f / 100.f);
+            for (auto player : {m_player1, m_player2}) {
+                if (player) player->setOpacity(value);
+            }
+            f->iconFaded = true;
+        } else if (f->iconFaded) {
+            f->iconFaded = false;
+            for (auto player : {m_player1, m_player2}) {
+                if (player) player->setOpacity(255);
+            }
+        }
+
+        // rainbow background (Layout Mode and Shadow Mode have their own colors, so they win)
+        if (moded::on("rainbow-bg") && !moded::on("layout-mode") && !moded::on("shadow-mode") && m_background) {
+            m_background->setColor(moded::hsv(moded::rainbowHue(), 0.6f, 0.9f));
+        }
+
+        // hidden parts of the level and of the screen
+        bool hideGround = moded::on("hide-ground");
+        bool hideBackground = moded::on("hide-bg");
+        moded::hideNode(m_groundLayer, hideGround, f->hideGround1);
+        moded::hideNode(m_groundLayer2, hideGround, f->hideGround2);
+        moded::hideNode(m_background, hideBackground, f->hideBackground);
+        moded::hideNode(m_middleground, hideBackground, f->hideMiddleground);
+        moded::hideNode(m_attemptLabel, moded::on("hide-attempt-label"), f->hideAttempt);
+        moded::hideNode(m_percentageLabel, moded::on("hide-percent"), f->hidePercent);
+
+        // practice buttons: the game shows them in practice mode only
+        if (m_uiLayer && m_uiLayer->m_checkpointMenu) {
+            if (moded::on("hide-practice-buttons")) {
+                m_uiLayer->m_checkpointMenu->setVisible(false);
+                f->practiceButtonsHidden = true;
+            } else if (f->practiceButtonsHidden) {
+                f->practiceButtonsHidden = false;
+                m_uiLayer->toggleCheckpointsMenu(m_isPracticeMode);
+            }
         }
     }
 
@@ -2169,6 +2401,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
         float stacked[4] = {0.f, 0.f, 0.f, 0.f};  // height already used in each corner
         bool clean = moded::botReplaying() && moded::on("bot-clean");  // Showcase: no Moded labels
 
+        bool rainbowLabels = moded::on("rainbow-labels");
+        float labelHue = moded::rainbowHue();
+
         for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             auto label = f->labels[i];
             bool show = !clean && moded::on(moded::LABEL_SETTINGS[i]);
@@ -2196,7 +2431,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
             label->setScale(s.scale);
             label->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
-            label->setColor(moded::paletteColor(s.color));
+            label->setColor(rainbowLabels ? moded::hsv(labelHue + 17.f * static_cast<float>(i), 0.7f, 1.f) : moded::paletteColor(s.color));
             label->setAnchorPoint({right ? 1.f : 0.f, 0.5f});
 
             float x = right ? win.width - 8.f : 8.f;

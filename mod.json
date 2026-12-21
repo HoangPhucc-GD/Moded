@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.0.1",
+	"version": "v2.1.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Noclip options, hitbox colors and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, One Attempt Practice, Auto Checkpoints, rainbow and hide options, Noclip options, hitbox colors and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -168,6 +168,58 @@
 			"name": "Respawn Delay",
 			"description": "Seconds to wait before restarting after a death. 0 restarts at once."
 		},
+		"instant-restart": {
+			"type": "bool",
+			"default": false,
+			"name": "Instant Restart",
+			"description": "Restart the level the moment you die (no respawn delay). Takes priority over Custom Respawn Time."
+		},
+		"practice-one-attempt": {
+			"type": "bool",
+			"default": false,
+			"name": "One Attempt Practice",
+			"description": "In practice mode you get a single attempt: when you die, the practice run ends (see the option below)."
+		},
+		"practice-one-mode": {
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 1,
+			"name": "One Attempt: On Death",
+			"description": "What happens when you die with One Attempt Practice on. 0 Exit Practice (back to normal mode from the start), 1 Fresh Practice (stay in practice mode, checkpoints removed, start again)."
+		},
+		"auto-checkpoint": {
+			"type": "bool",
+			"default": false,
+			"name": "Auto Checkpoints",
+			"description": "In practice mode, place a checkpoint automatically every few seconds."
+		},
+		"auto-checkpoint-interval": {
+			"type": "float",
+			"default": 3.0,
+			"min": 1.0,
+			"max": 10.0,
+			"name": "Checkpoint Interval",
+			"description": "Seconds between automatic checkpoints."
+		},
+		"safe-lock": {
+			"type": "bool",
+			"default": false,
+			"name": "Safe Mode Lock",
+			"description": "Ask for confirmation before Safe Mode is turned off in the Moded panel."
+		},
+		"hacks-off-launch": {
+			"type": "bool",
+			"default": false,
+			"name": "Hacks Off On Launch",
+			"description": "Switch every hack off when the game starts, so you never begin a session with Noclip or SpeedHack on by mistake."
+		},
+		"hacks-off-exit": {
+			"type": "bool",
+			"default": false,
+			"name": "Hacks Off On Level Exit",
+			"description": "Switch every hack off when you leave a level. Safe Mode still protects the level you are leaving."
+		},
 		"speed-audio": {
 			"type": "bool",
 			"default": false,
@@ -315,6 +367,72 @@
 			"max": 1.5,
 			"name": "Button Size",
 			"description": "Size of the floating Moded button."
+		},
+		"icon-opacity": {
+			"type": "float",
+			"default": 100.0,
+			"min": 10.0,
+			"max": 100.0,
+			"name": "Icon Opacity",
+			"description": "Opacity (%) of your icon while playing. Visual only."
+		},
+		"hide-icons": {
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 3,
+			"name": "Hide Icons",
+			"description": "Hide your icons while playing. 0 Show All, 1 Hide Player 1, 2 Hide Player 2, 3 Hide Both. Visual only."
+		},
+		"rainbow-part": {
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 2,
+			"name": "Rainbow Part",
+			"description": "Which icon color the Rainbow Icon changes. 0 Both, 1 Primary, 2 Secondary."
+		},
+		"rainbow-labels": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Labels",
+			"description": "Cycle the color of the Moded labels through the rainbow (uses the Rainbow Speed). Visual only."
+		},
+		"rainbow-bg": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Background",
+			"description": "Cycle the level background through the rainbow (uses the Rainbow Speed). Visual only. Restart the level after turning it off to get the original colors back."
+		},
+		"hide-ground": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Ground",
+			"description": "Hide the ground of the level. Visual only."
+		},
+		"hide-bg": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Background",
+			"description": "Hide the level background and middleground. Visual only."
+		},
+		"hide-attempt-label": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Attempt Label",
+			"description": "Hide the \"Attempt N\" text at the start of a level. Visual only."
+		},
+		"hide-percent": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Percentage",
+			"description": "Hide the game's own percentage text. Visual only."
+		},
+		"hide-practice-buttons": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Practice Buttons",
+			"description": "Hide the checkpoint buttons in practice mode. Visual only."
 		},
 		"show-runtime": {
 			"type": "bool",
