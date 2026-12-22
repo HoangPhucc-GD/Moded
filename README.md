@@ -51,6 +51,10 @@ All of these only change how the game looks. Rainbow Icon, Rainbow Labels and Ra
 
 Turn it on in **Safe**, page 2. Play a level in practice mode **without placing any checkpoint** (Auto Checkpoints must be off too): if you beat it from 0%, the run counts as a normal-mode completion. If you place a checkpoint, or an attempt starts from a checkpoint or start position, that attempt is a normal practice run and does not count. Safe Mode still blocks it while a hack is on.
 
+### The floating button
+
+The Moded button appears in menus and in the pause menu of a level. It is never added to the level editor. If you want it gone completely, turn off **Show Moded Button** in the Geode settings of the mod.
+
 ### Value picker
 
 Next to every number (FPS limit, speed, opacity, delays...) and every color or list there is a **"..."** button. It opens a window of ready-made values: tap one to set it. The **+** and **-** buttons are still there for fine changes.
@@ -81,7 +85,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.3.1 by HoangPhuccGD loaded
+Moded v2.3.2 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

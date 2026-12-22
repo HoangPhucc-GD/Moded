@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.3.1",
+	"version": "v2.3.2",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -683,6 +683,12 @@
 			"max": 8,
 			"name": "Moded Button Color",
 			"description": "0 White, 1 Cyan, 2 Pink, 3 Green, 4 Yellow, 5 Orange, 6 Purple, 7 Red, 8 Rainbow."
+		},
+		"show-button": {
+			"type": "bool",
+			"default": true,
+			"name": "Show Moded Button",
+			"description": "Show the floating Moded button in menus and in the pause menu. Turn it off to remove the button completely (you can turn it on again here). The button is never added to the level editor."
 		}
 	},
 	"resources": {

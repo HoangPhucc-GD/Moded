@@ -11,7 +11,6 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <fmt/format.h>
 #include <algorithm>
 #include <functional>
@@ -883,6 +882,11 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.3.2", {
+                "Moded no longer touches the level editor at all",
+                "Bot runs inside the level only (one hook less)",
+                "New setting: Show Moded Button (Geode settings)",
+            }},
             {"v2.3.1", {
                 "Crash fixes: label font, quick taps, bad rows",
                 "No frame-rate changes on phones (PC / Mac only)",
@@ -1869,6 +1873,8 @@ protected:
                              scene->getChildByType<EditorPauseLayer>(0) != nullptr);
         }
 
+        if (!moded::on("show-button")) show = false;
+
         if (m_menu->isVisible() != show) {
             m_menu->setVisible(show);
             m_menu->setEnabled(show);
@@ -1900,6 +1906,13 @@ class $modify(ModedDirector, CCDirector) {
         if (!scene) return;
 
         static ModedButton* button = nullptr;
+
+        // Nothing of Moded is added to the level editor, and "Show Moded Button" can switch the button off everywhere
+        if (!moded::on("show-button") || scene->getChildByType<LevelEditorLayer>(0)) {
+            if (button) button->removeFromParent();
+            return;
+        }
+
         if (!button) {
             button = ModedButton::create();
             if (!button) return;
@@ -1977,19 +1990,6 @@ class $modify(ModedPlayerObject, PlayerObject) {
             return;
         }
         PlayerObject::playDeathEffect();
-    }
-};
-
-// ---------------------------------------------------------------------
-// Showcase bot: counts the game frames and plays the recorded clicks back before each one
-// ---------------------------------------------------------------------
-class $modify(ModedBaseGameLayer, GJBaseGameLayer) {
-    void update(float dt) {
-        auto layer = PlayLayer::get();
-        bool active = layer && static_cast<GJBaseGameLayer*>(layer) == this;
-        if (active && moded::botReplaying()) moded::botInject(layer);
-        GJBaseGameLayer::update(dt);
-        if (active) ++moded::botFrame();
     }
 };
 
@@ -2174,6 +2174,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         f->respawnQueued = false;
         moded::attemptClicks() = 0;
         moded::botRestart();
+        if (moded::botReplaying()) moded::botInject(this);  // the clicks recorded for the very first frame
 
         // Safe Mode switched this run to "test mode": give the real value back for the next run
         if (f->forcedTest) {
@@ -2308,6 +2309,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedScreenFx();
         this->updateModedLabels();
         this->updateModedSession();
+
+        // Showcase bot: this frame is over. Count it, then press / release what was recorded for the next one
+        ++moded::botFrame();
+        if (moded::botReplaying()) moded::botInject(this);
     }
 
     // numbers for the Session Summary (shown when quitting from the pause menu)

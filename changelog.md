@@ -1,5 +1,13 @@
 # Moded Changelog
 
+## v2.3.2
+
+Moded now stays out of the level editor (a crash was reported in the editor's group window, and it went away when Moded was turned off).
+
+- **No Moded in the level editor**: the floating button is no longer added to the editor scene, and the Bot no longer hooks the editor's game loop. The bot now counts frames and plays the clicks back inside the level (`PlayLayer`) only, with the same timing as before
+- New setting **Show Moded Button** (Geode mod settings only, on by default): turn it off to remove the floating button everywhere. Handy to find out whether the button is the cause of a crash
+- Fewer hooks overall: `GJBaseGameLayer::update` is no longer hooked
+
 ## v2.3.1
 
 Crash fixes (the game sometimes crashed when pressing a button).
