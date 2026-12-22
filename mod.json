@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.3.0",
+	"version": "v2.3.1",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -222,7 +222,7 @@
 			"type": "bool",
 			"default": false,
 			"name": "FPS Bypass (hack)",
-			"description": "Use the FPS limit below instead of the game's own frame rate."
+			"description": "Use the FPS limit below instead of the game's own frame rate. Works on Windows and Mac only; it does nothing on phones."
 		},
 		"fps-value": {
 			"type": "int",
@@ -598,7 +598,7 @@
 			"type": "bool",
 			"default": false,
 			"name": "Menu & Pause FPS Saver",
-			"description": "Use a low frame rate in menus and while the game is paused to save battery."
+			"description": "Use a low frame rate in menus and while the game is paused to save battery. Works on Windows and Mac only; it does nothing on phones."
 		},
 		"menu-fps": {
 			"type": "int",

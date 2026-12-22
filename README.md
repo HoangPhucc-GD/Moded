@@ -34,7 +34,7 @@ Everything is off by default, and the same options are also available in the Geo
 - **0% Practice Complete** (page 2) counts a practice run that started at 0% and never placed a checkpoint as a normal completion (see below).
 - **Auto Checkpoints** places a checkpoint every few seconds (1-10) while you are in practice mode. It turns off 0% Practice Complete for that run, because a checkpoint was placed.
 - **Death Percent Popup**, **Session Summary On Quit**, **Attempt Milestones**, **Percent Decimals** and **Clock 12-Hour** (page 3) add small messages and formats while you play.
-- **Menu & Pause FPS Saver** (page 4) uses a low frame rate in menus and while paused, to save battery.
+- **Menu & Pause FPS Saver** (page 4) uses a low frame rate in menus and while paused, to save battery. FPS Bypass and this option work on Windows and Mac only; on phones they do nothing.
 - **Safe Mode Lock** (page 4) asks for confirmation before Safe Mode is turned off in the Moded panel.
 - **Hacks Off On Launch / Hacks Off On Level Exit** switch every hack off when the game starts or when you leave a level, so you never start playing with Noclip or SpeedHack on by mistake. Safe Mode still protects the level you are leaving.
 
@@ -81,7 +81,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.3.0 by HoangPhuccGD loaded
+Moded v2.3.1 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

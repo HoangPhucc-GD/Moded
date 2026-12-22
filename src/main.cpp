@@ -306,6 +306,10 @@ namespace moded {
 
     // --- FPS Bypass and Menu FPS Saver: set the frame interval, restore the original one when both are off ---
     inline void applyFps() {
+#if defined(GEODE_IS_ANDROID) || defined(GEODE_IS_IOS)
+        // On phones the screen decides the frame rate, and changing the interval of the game loop is not safe: do nothing
+        return;
+#else
         static bool applied = false;
         static double original = 1.0 / 60.0;
         static double current = 0.0;
@@ -338,6 +342,7 @@ namespace moded {
             current = 0.0;
             app->setAnimationInterval(original);
         }
+#endif
     }
 
     // --- SpeedHack Audio: the music follows the speed multiplier ---
@@ -820,6 +825,7 @@ namespace moded {
     // every other one gets values spread over its range on the step grid.
     inline std::vector<double> pickerValues(Row const& row) {
         std::vector<double> out;
+        if (row.hi <= row.lo) return out;  // nothing to choose from
         auto add = [&](double v) {
             if (v < row.lo - 1e-9 || v > row.hi + 1e-9) return;
             for (double e : out) {
@@ -877,6 +883,10 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.3.1", {
+                "Crash fixes: label font, quick taps, bad rows",
+                "No frame-rate changes on phones (PC / Mac only)",
+            }},
             {"v2.3.0", {
                 "Hitboxes: stronger fill, Fill Opacity, Collision Zones",
                 "Hitbox options split in two pages (options, colors)",
@@ -1066,6 +1076,8 @@ protected:
     }
 
     bool init(moded::Row const* row, std::function<void()> done) {
+        if (!row || (row->kind != moded::RowKind::Stepper && row->kind != moded::RowKind::Cycle)) return false;
+        if (row->kind == moded::RowKind::Cycle && (!row->names || row->count <= 0)) return false;
         if (!Popup::init(300.f, 214.f)) return false;
         m_row = row;
         m_done = std::move(done);
@@ -1185,6 +1197,7 @@ protected:
     int m_page = 0;  // current page of the current tab
     int m_sub = -1;  // Labels tab: -1 = list, otherwise the label being edited
     std::vector<CCNode*> m_nodes;
+    bool m_rebuildQueued = false;  // a rebuild is already waiting for the next frame
 
     static ccColor3B pink() { return ccc3(255, 85, 165); }
     static ccColor3B cyan() { return ccc3(110, 235, 255); }
@@ -1547,7 +1560,9 @@ protected:
     }
 
     void rebuildNextFrame() {
-        // never delete the button that is being pressed: rebuild on the next frame
+        // never delete the button that is being pressed: rebuild on the next frame, and only once
+        if (m_rebuildQueued) return;
+        m_rebuildQueued = true;
         this->scheduleOnce(schedule_selector(ModedPopup::onRebuild), 0.f);
     }
 
@@ -1567,7 +1582,11 @@ protected:
     }
 
     void onRebuild(float) {
-        for (auto node : m_nodes) node->removeFromParent();
+        m_rebuildQueued = false;
+        if (!this->getParent()) return;  // the panel was closed in the meantime
+        for (auto node : m_nodes) {
+            if (node) node->removeFromParent();
+        }
         m_nodes.clear();
         this->build();
     }
@@ -1635,7 +1654,7 @@ protected:
     void onStep(CCObject* sender) {
         int tag = static_cast<CCNode*>(sender)->getTag();
         auto row = this->rowForTag(tag);
-        if (!row) return;
+        if (!row || row->kind != moded::RowKind::Stepper) return;
         double direction = (tag % 10 == 1) ? 1.0 : -1.0;
         moded::setNum(*row, moded::getNum(*row) + direction * row->step);
         this->rebuildNextFrame();
@@ -1646,7 +1665,7 @@ protected:
         int tag = static_cast<CCNode*>(sender)->getTag();
         auto row = this->rowForTag(tag);
         int i = tag % 10;
-        if (!row || i < 0 || i >= row->count) return;
+        if (!row || row->kind != moded::RowKind::Presets || i < 0 || i >= row->count) return;
         moded::setNum(*row, row->presets[i]);
         this->rebuildNextFrame();
     }
@@ -1655,7 +1674,7 @@ protected:
     void onPick(CCObject* sender) {
         int tag = static_cast<CCNode*>(sender)->getTag();
         auto row = this->rowForTag(tag);
-        if (!row) return;
+        if (!row || (row->kind != moded::RowKind::Stepper && row->kind != moded::RowKind::Cycle)) return;
         Ref<ModedPopup> self = this;
         if (auto picker = ModedPicker::create(row, [self]() { self->rebuildNextFrame(); })) picker->show();
     }
@@ -1664,7 +1683,7 @@ protected:
     void onCycle(CCObject* sender) {
         int tag = static_cast<CCNode*>(sender)->getTag();
         auto row = this->rowForTag(tag);
-        if (!row || row->count <= 0) return;
+        if (!row || row->kind != moded::RowKind::Cycle || row->count <= 0 || !row->names) return;
         int value = static_cast<int>(std::llround(moded::getNum(*row))) + 1;
         if (value >= row->count) value = 0;
         moded::setNum(*row, value);
@@ -2859,6 +2878,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             int font = moded::style(i).font;
             auto label = moded::makeLabel("", font);
+            if (!label) continue;
             label->setVisible(false);
             m_uiLayer->addChild(label, 100);
             m_fields->labels[i] = label;
@@ -2950,15 +2970,23 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
         for (int i = 0; i < moded::LABEL_COUNT; ++i) {
             auto label = f->labels[i];
+            if (!label) continue;
             bool show = !clean && (moded::on(moded::LABEL_SETTINGS[i]) || (i == 17 && (moded::botRecording() || moded::botReplaying())));
             label->setVisible(show);
             if (!show) continue;
 
             auto const& s = moded::style(i);
 
-            // font changed in the panel
+            // font changed in the panel: build a new label (changing the font of a label that is already on
+            // screen is not safe, it can crash the game)
             if (f->fontApplied[i] != s.font) {
-                label->setFntFile(moded::FONT_FILES[s.font]);
+                auto fresh = moded::makeLabel("", s.font);
+                if (!fresh || !m_uiLayer) continue;
+                label->removeFromParent();
+                label = fresh;
+                label->setVisible(true);
+                m_uiLayer->addChild(label, 100);
+                f->labels[i] = label;
                 f->fontApplied[i] = s.font;
                 f->text[i].clear();
             }

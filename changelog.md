@@ -1,5 +1,16 @@
 # Moded Changelog
 
+## v2.3.1
+
+Crash fixes (the game sometimes crashed when pressing a button).
+
+- **Label font**: choosing a font in the label editor changed the font of a label that was already on screen, which the game does not always survive. Moded now builds a new label with the chosen font instead
+- **Quick taps**: the panel is rebuilt only once per frame, never after it was closed, and a rebuild can no longer overlap another one
+- **Buttons check their row**: a number, preset, color or "..." button now does nothing if the row it belongs to is not of the right kind (this could happen when two buttons were tapped within the same frame)
+- The value picker refuses rows it cannot show and ranges with nothing to choose from
+- **Phones**: FPS Bypass and the Menu & Pause FPS Saver do nothing on Android and iOS any more, because changing the frame interval of the game loop is not safe there. They still work on Windows and Mac
+- A label that could not be created is skipped instead of being used
+
 ## v2.3.0
 
 Clearer hitboxes, a working bot workflow, a "..." value picker and a tidier panel.
