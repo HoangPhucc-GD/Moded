@@ -1,5 +1,15 @@
 # Moded Changelog
 
+## v2.3.3
+
+**Shadow Mode** is now the silhouette look used for "guess the level".
+
+- Icon, blocks, spikes, orbs, portals, their glow and the ground are **pure black**; the background is **grey** (new setting *Grey background*, 10-90%, default 50%)
+- The **level name** (Level Name label and Level Name Banner) is hidden while Shadow Mode is on, so it does not give the answer away
+- Shadow Mode now runs after Rainbow Icon and the Decorate options, so nothing paints over it
+- Turning it off gives the icon its colors back right away; restart the level if some objects stay black
+- *Shadow: Hide Decoration* still decides whether decoration is hidden (on) or shown as black shapes (off)
+
 ## v2.3.2
 
 Moded now stays out of the level editor (a crash was reported in the editor's group window, and it went away when Moded was turned off).

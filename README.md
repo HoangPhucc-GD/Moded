@@ -18,7 +18,7 @@ Tabs with many options have several pages: use the **<** and **>** buttons in th
 |---|---|---|
 | Hacks | red | Page 1: Safe Mode, Safe Mode Warning, Noclip, Show Hitboxes, Hitbox Trail, Disable All Hacks. Page 2 (Noclip options): Noclip Player 1 / 2, Auto-Kill (+ accuracy limit), Noclip Flash. Page 3 (Hitbox options): Fill, Fill Opacity, Collision Zones, Outline width, Trail Length. Page 4 (Hitbox colors): player / hazard / solid colors. Page 5 (Assist): Show Trajectory (+ length, fall path), Layout Mode. Page 6: FPS Bypass, FPS limit and presets |
 | Decorate | normal | Page 1: Unlock All Icons & Colors, Rainbow Icon (+ speed), No Death Effect, Death Flash, Level Name Banner. Page 2 (Icon looks): Icon Opacity, Hide Icons, Rainbow Part, Rainbow Labels. Page 3 (Level looks): Rainbow Background, Rainbow Hitboxes, Hide Ground, Hide Background. Page 4 (Screen effects): Screen Dimmer, Level Tint (+ color, amount). Page 5 (Showcase looks): Cinematic Bars, Hide Attempt Label, Hide Percentage, Hide Practice Buttons. Page 6: Moded button color, opacity, size |
-| Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2 (Restart & Practice): Instant Restart, 0% Practice Complete, Auto Checkpoints (+ interval). Page 3 (Level messages): Death Percent Popup, Session Summary On Quit, Attempt Milestones, Percent Decimals, Clock 12-Hour. Page 4 (Account safety & battery): Safe Mode Lock, Hacks Off On Launch / Level Exit, Menu & Pause FPS Saver (+ Menu FPS). Page 5: Shadow Mode (black and white level), Hide Decoration |
+| Safe | normal | Page 1: Confirm Restart, Confirm Exit, Auto Practice Mode, Hitboxes On Death, Custom Respawn Time (+ delay). Page 2 (Restart & Practice): Instant Restart, 0% Practice Complete, Auto Checkpoints (+ interval). Page 3 (Level messages): Death Percent Popup, Session Summary On Quit, Attempt Milestones, Percent Decimals, Clock 12-Hour. Page 4 (Account safety & battery): Safe Mode Lock, Hacks Off On Launch / Level Exit, Menu & Pause FPS Saver (+ Menu FPS). Page 5: Shadow Mode (black silhouettes on grey), Hide Decoration, Grey background |
 | SpeedHack | red | SpeedHack toggle, multiplier (- / +) and presets (0.25x - 5x), SpeedHack Audio, Only Inside Levels |
 | Bot | red | Showcase bot: Record Macro, Replay Macro, Save / Load / Clear Macro; page 2: Clean Screen On Replay, Auto Load Macro |
 | Labels | normal | 21 labels: FPS, CPS, Attempt, Percentage, Clock, Noclip Accuracy, Noclip Deaths, Total Clicks, Session Time, Best Run, Level Name, Attempt Time, Total Deaths, Max CPS, Attempt Clicks, Date, Frame Counter, Bot status, Position, Speed, Game mode. Tap *Edit* to change corner, size, opacity, color and font |
@@ -72,7 +72,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 
 - **Show Trajectory** (Hacks, page 4) draws where the cube goes if you jump now. It is an approximation: cube only, flat ground under the start point.
 - **Layout Mode** (Hacks, page 4) hides all decoration and shows flat colored blocks.
-- **Shadow Mode** (Safe, page 4) makes the level black and white. Restart the level after turning Layout or Shadow Mode off to get the original colors back.
+- **Shadow Mode** (Safe, page 5) is the "guess the level" silhouette: icon, blocks, spikes and ground pure black on a grey background (brightness adjustable), with the level name hidden. Restart the level after turning Layout or Shadow Mode off to get the original colors back.
 
 ## Install
 
@@ -85,7 +85,7 @@ The bot counts game frames, so replays can drift on very long levels and do not 
 On startup Moded writes to the Geode log:
 
 ```
-Moded v2.3.2 by HoangPhuccGD loaded
+Moded v2.3.3 by HoangPhuccGD loaded
 Join the community: https://discord.gg/xppM27hKrt
 ```
 

@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.3.2",
+	"version": "v2.3.3",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -506,13 +506,21 @@
 			"type": "bool",
 			"default": false,
 			"name": "Shadow Mode",
-			"description": "Turn the level black and white. Visual only. Restart the level after turning it off to get the original colors back."
+			"description": "Silhouette look for guessing levels: icon, blocks, spikes and ground are pure black on a grey background, and the level name is hidden. Visual only. Restart the level after turning it off to get all colors back."
 		},
 		"shadow-hide-deco": {
 			"type": "bool",
 			"default": true,
 			"name": "Shadow: Hide Decoration",
-			"description": "Shadow Mode also hides the decoration to simplify the level."
+			"description": "Shadow Mode hides the decoration. Turn off to see it as black silhouettes too."
+		},
+		"shadow-bg": {
+			"type": "int",
+			"default": 50,
+			"min": 10,
+			"max": 90,
+			"name": "Shadow Background Grey",
+			"description": "How light the grey background of Shadow Mode is (%). Lower is darker."
 		},
 		"bot-record": {
 			"type": "bool",

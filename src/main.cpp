@@ -769,8 +769,9 @@ namespace moded {
                     {
                         "Shadow Mode - visual only",
                         {
-                            mkToggle("shadow-mode", "Shadow Mode (black & white)"),
+                            mkToggle("shadow-mode", "Shadow Mode (silhouette)"),
                             mkToggle("shadow-hide-deco", "Shadow: Hide Decoration"),
+                            mkStepper("shadow-bg", "Grey background", 5.0, 10.0, 90.0, 0, "%", true),
                         },
                     },
                 },
@@ -882,6 +883,11 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.3.3", {
+                "Shadow Mode: black icon, blocks, spikes and ground",
+                "Grey background (brightness can be changed)",
+                "Level name hidden in Shadow Mode (guess the level)",
+            }},
             {"v2.3.2", {
                 "Moded no longer touches the level editor at all",
                 "Bot runs inside the level only (one hook less)",
@@ -2037,6 +2043,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
         // Shadow Mode / Layout Mode
         bool visualsActive = false;
+        bool shadowActive = false;
+        bool hidMiddleground = false;
+        std::vector<std::pair<Ref<CCSprite>, ccColor3B>> iconColors;  // icon colors from before Shadow Mode
 
         // Show Trajectory (the player's speed is measured, so speed portals work)
         CCDrawNode* trajNode = nullptr;
@@ -2111,7 +2120,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
 
         // Level Name Banner: the level's name fades in and out at the top of the screen
-        if (moded::on("intro-banner") && m_uiLayer && m_level) {
+        if (moded::on("intro-banner") && !moded::on("shadow-mode") && m_uiLayer && m_level) {
             std::string name = std::string(m_level->m_levelName);
             if (!name.empty()) {
                 auto win = CCDirector::get()->getWinSize();
@@ -2302,10 +2311,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedFlash();
         this->updateModedHitboxes();
         this->updateModedTrajectory(dt);
-        this->updateModedVisuals();
         this->updateModedRainbow();
         this->updateModedCheckpoints(dt);
         this->updateModedDecorate();
+        this->updateModedVisuals();  // after rainbow / decorate, so Shadow and Layout Mode are not painted over
         this->updateModedScreenFx();
         this->updateModedLabels();
         this->updateModedSession();
@@ -2660,11 +2669,14 @@ class $modify(ModedPlayLayer, PlayLayer) {
     }
 
     // --- Shadow Mode (Safe) and Layout Mode (Hacks): both only change how the level looks ---
+    // Shadow Mode is the "guess the level" silhouette: icon, blocks, spikes and ground pure black, grey background
     void updateModedVisuals() {
         auto f = m_fields.self();
         bool layout = moded::on("layout-mode");
         bool shadow = moded::on("shadow-mode") && !layout;  // Layout Mode wins when both are on
         bool hideDeco = layout || (shadow && moded::on("shadow-hide-deco"));
+
+        if (f->shadowActive && !shadow) this->endModedShadow();
 
         if (!layout && !shadow) {
             if (f->visualsActive) {
@@ -2685,8 +2697,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
         ccColor3B const otherColor = ccc3(110, 215, 255);
         ccColor3B const backdrop = ccc3(28, 38, 80);
 
+        // hide the decoration around the player (a wide range, for parts where the camera zooms out)
         float px = m_player1 ? m_player1->getPositionX() : 0.f;
-        float range = CCDirector::get()->getWinSize().width * 1.1f;
+        float range = CCDirector::get()->getWinSize().width * 2.f;
         if (m_objects) {
             for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
                 if (!obj || std::abs(obj->getPositionX() - px) > range) continue;
@@ -2694,7 +2707,6 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 auto type = obj->m_objectType;
                 if (type == GameObjectType::Decoration) {
                     if (hideDeco) obj->setVisible(false);
-                    else moded::tintTree(obj, nullptr, 2);
                     continue;
                 }
 
@@ -2702,19 +2714,106 @@ class $modify(ModedPlayLayer, PlayLayer) {
                     ccColor3B const* color = (type == GameObjectType::Solid) ? &solidColor
                                            : (type == GameObjectType::Hazard) ? &hazardColor : &otherColor;
                     moded::tintTree(obj, color, 2);
-                } else {
-                    moded::tintTree(obj, nullptr, 2);
                 }
             }
         }
 
-        // background and ground: everything except the object layer and the UI
+        if (shadow) {
+            this->paintModedShadow();
+            return;
+        }
+
+        // Layout Mode background and ground: everything except the object layer and the UI
         if (auto children = this->getChildren()) {
             for (auto child : CCArrayExt<CCNode*>(children)) {
                 if (!child || child == m_objectLayer || child == m_uiLayer) continue;
-                moded::tintTree(child, layout ? &backdrop : nullptr, 3);
+                moded::tintTree(child, &backdrop, 3);
             }
         }
+    }
+
+    // keeps the color every sprite of the icon had before Shadow Mode painted it
+    void rememberIconColors(CCNode* node, int depth) {
+        if (!node || depth < 0) return;
+        auto f = m_fields.self();
+        if (auto sprite = typeinfo_cast<CCSprite*>(node)) {
+            bool known = false;
+            for (auto const& saved : f->iconColors) {
+                if (saved.first.data() == sprite) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) f->iconColors.emplace_back(Ref<CCSprite>(sprite), sprite->getColor());
+        }
+        if (auto children = node->getChildren()) {
+            for (auto child : CCArrayExt<CCNode*>(children)) this->rememberIconColors(child, depth - 1);
+        }
+    }
+
+    void paintModedShadow() {
+        auto f = m_fields.self();
+        f->shadowActive = true;
+        ccColor3B const black = ccc3(0, 0, 0);
+
+        // the icon (new sprites can appear when the game mode changes, so this is checked every frame)
+        for (auto player : {m_player1, m_player2}) {
+            if (!player) continue;
+            this->rememberIconColors(player, 5);
+            player->setColor(black);
+            player->setSecondColor(black);
+            moded::tintTree(player, &black, 5);
+        }
+
+        // blocks, spikes, orbs, portals and their glow and detail parts all live in the object layer
+        moded::tintTree(m_objectLayer, &black, 6);
+
+        // the ground, and the far hills behind it
+        moded::tintTree(m_groundLayer, &black, 5);
+        moded::tintTree(m_groundLayer2, &black, 5);
+        if (m_middleground) {
+            if (moded::on("shadow-hide-deco")) {
+                m_middleground->setVisible(false);
+                f->hidMiddleground = true;
+            } else {
+                if (f->hidMiddleground) {
+                    m_middleground->setVisible(true);
+                    f->hidMiddleground = false;
+                }
+                moded::tintTree(m_middleground, &black, 5);
+            }
+        }
+
+        // background: grey
+        if (m_background) {
+            int percent = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("shadow-bg")), 10, 90);
+            auto grey = static_cast<GLubyte>(percent * 255 / 100);
+            m_background->setColor(ccc3(grey, grey, grey));
+        }
+    }
+
+    // Shadow Mode switched off: give the icon its colors back, and the far hills
+    void endModedShadow() {
+        auto f = m_fields.self();
+        f->shadowActive = false;
+
+        for (auto& saved : f->iconColors) saved.first->setColor(saved.second);
+        f->iconColors.clear();
+
+        auto gm = GameManager::sharedState();
+        auto primary = gm->colorForIdx(gm->getPlayerColor());
+        auto second = gm->colorForIdx(gm->getPlayerColor2());
+        if (m_player1) {
+            m_player1->setColor(primary);
+            m_player1->setSecondColor(second);
+        }
+        if (m_player2) {
+            m_player2->setColor(second);
+            m_player2->setSecondColor(primary);
+        }
+
+        if (f->hidMiddleground && m_middleground) m_middleground->setVisible(true);
+        f->hidMiddleground = false;
     }
 
     // --- Decorate: Screen Dimmer, Level Tint and Cinematic Bars (plain colored layers over the level) ---
@@ -2922,7 +3021,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 return h > 0 ? fmt::format("Time: {}:{:02}:{:02}", h, m, s) : fmt::format("Time: {:02}:{:02}", m, s);
             }
             case 9: return fmt::format("Best: {:.1f}%", f->best);
-            case 10: return m_level ? std::string(m_level->m_levelName) : std::string();
+            case 10: return (m_level && !moded::on("shadow-mode")) ? std::string(m_level->m_levelName) : std::string();
             case 11: return fmt::format("Run: {:.2f}s", f->attemptTime);
             case 12: return fmt::format("Total Deaths: {}", f->totalDeaths);
             case 13: return fmt::format("Max CPS: {}", moded::maxCps());
