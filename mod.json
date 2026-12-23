@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.3.3",
+	"version": "v2.4.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -697,6 +697,234 @@
 			"default": true,
 			"name": "Show Moded Button",
 			"description": "Show the floating Moded button in menus and in the pause menu. Turn it off to remove the button completely (you can turn it on again here). The button is never added to the level editor."
+		},
+		"jump-hack": {
+			"type": "bool",
+			"default": false,
+			"name": "Jump Hack (hack)",
+			"description": "Jump again in mid-air."
+		},
+		"auto-click": {
+			"type": "bool",
+			"default": false,
+			"name": "Auto Clicker (hack)",
+			"description": "Click automatically."
+		},
+		"frame-step": {
+			"type": "bool",
+			"default": false,
+			"name": "Frame Stepper (hack)",
+			"description": "Freeze the level and advance one physics tick per tap on Step."
+		},
+		"startpos-switcher": {
+			"type": "bool",
+			"default": false,
+			"name": "StartPos Switcher",
+			"description": "Arrows to switch start positions. Runs after switching are never saved. Exit and re-enter the level after turning it on."
+		},
+		"practice-music": {
+			"type": "bool",
+			"default": false,
+			"name": "Practice Music Sync",
+			"description": "Play the level song in practice mode."
+		},
+		"accurate-percent": {
+			"type": "bool",
+			"default": false,
+			"name": "Accurate Percentage",
+			"description": "Decimals on the game's own percentage."
+		},
+		"pause-info": {
+			"type": "bool",
+			"default": false,
+			"name": "Pause Menu Info",
+			"description": "Session stats in the pause menu."
+		},
+		"break-reminder": {
+			"type": "bool",
+			"default": false,
+			"name": "Break Reminder",
+			"description": "Remind you to rest."
+		},
+		"no-glow": {
+			"type": "bool",
+			"default": false,
+			"name": "No Glow",
+			"description": "Hide object glow."
+		},
+		"no-particles": {
+			"type": "bool",
+			"default": false,
+			"name": "No Particles",
+			"description": "Hide particles in levels."
+		},
+		"no-shake": {
+			"type": "bool",
+			"default": false,
+			"name": "No Camera Shake",
+			"description": "Stop camera shake."
+		},
+		"no-spawn-effect": {
+			"type": "bool",
+			"default": false,
+			"name": "No Respawn Flash",
+			"description": "No spawn effect."
+		},
+		"no-death-sound": {
+			"type": "bool",
+			"default": false,
+			"name": "No Death Sound",
+			"description": "Mute the death sound."
+		},
+		"instant-mirror": {
+			"type": "bool",
+			"default": false,
+			"name": "Instant Mirror Flip",
+			"description": "No mirror portal transition."
+		},
+		"hide-wave-trail": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Wave Trail",
+			"description": "Visual only."
+		},
+		"solid-wave": {
+			"type": "bool",
+			"default": false,
+			"name": "Solid Wave Trail",
+			"description": "Visual only."
+		},
+		"rainbow-wave": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Wave Trail",
+			"description": "Visual only."
+		},
+		"hide-icon-trail": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Icon Trail",
+			"description": "Visual only."
+		},
+		"rainbow-ground": {
+			"type": "bool",
+			"default": false,
+			"name": "Rainbow Ground",
+			"description": "Visual only. Restart the level to restore colors."
+		},
+		"hide-progress-bar": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Progress Bar",
+			"description": "Visual only."
+		},
+		"hide-pause-button": {
+			"type": "bool",
+			"default": false,
+			"name": "Invisible Pause Button",
+			"description": "Invisible but still tappable."
+		},
+		"hide-checkpoints": {
+			"type": "bool",
+			"default": false,
+			"name": "Hide Checkpoint Marks",
+			"description": "Hide practice checkpoint diamonds."
+		},
+		"auto-click-cps": {
+			"type": "int",
+			"default": 8,
+			"min": 1,
+			"max": 20,
+			"name": "Auto Clicker CPS",
+			"description": "Clicks per second."
+		},
+		"break-minutes": {
+			"type": "int",
+			"default": 45,
+			"min": 10,
+			"max": 120,
+			"name": "Break Every (minutes)",
+			"description": "Time between reminders."
+		},
+		"wave-size": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.2,
+			"max": 3.0,
+			"name": "Wave Trail Size",
+			"description": "Width multiplier of the wave trail."
+		},
+		"show-from": {
+			"type": "bool",
+			"default": false,
+			"name": "Run Start Label",
+			"description": "Show on screen while playing."
+		},
+		"show-lastdeath": {
+			"type": "bool",
+			"default": false,
+			"name": "Last Death Label",
+			"description": "Show on screen while playing."
+		},
+		"show-cheat": {
+			"type": "bool",
+			"default": false,
+			"name": "Cheat Indicator Label",
+			"description": "Show on screen while playing."
+		},
+		"show-normalbest": {
+			"type": "bool",
+			"default": false,
+			"name": "Normal Best Label",
+			"description": "Show on screen while playing."
+		},
+		"show-practicebest": {
+			"type": "bool",
+			"default": false,
+			"name": "Practice Best Label",
+			"description": "Show on screen while playing."
+		},
+		"show-levelattempts": {
+			"type": "bool",
+			"default": false,
+			"name": "Level Attempts Label",
+			"description": "Show on screen while playing."
+		},
+		"show-levelid": {
+			"type": "bool",
+			"default": false,
+			"name": "Level ID Label",
+			"description": "Show on screen while playing."
+		},
+		"show-creator": {
+			"type": "bool",
+			"default": false,
+			"name": "Creator Label",
+			"description": "Show on screen while playing."
+		},
+		"show-yvel": {
+			"type": "bool",
+			"default": false,
+			"name": "Y Velocity Label",
+			"description": "Show on screen while playing."
+		},
+		"show-playmode": {
+			"type": "bool",
+			"default": false,
+			"name": "Play Mode Label",
+			"description": "Show on screen while playing."
+		},
+		"show-custom": {
+			"type": "bool",
+			"default": false,
+			"name": "Custom Text Label",
+			"description": "Show on screen while playing."
+		},
+		"custom-text": {
+			"type": "string",
+			"default": "Moded",
+			"name": "Custom Label Text",
+			"description": "Text of the Custom Text label."
 		}
 	},
 	"resources": {

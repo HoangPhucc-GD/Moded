@@ -1,5 +1,17 @@
 # Moded Changelog
 
+## v2.4.0
+
+**Hacks**: Jump Hack, Auto Clicker (1-20 CPS), Frame Stepper
+
+**Safe**: StartPos Switcher, Practice Music Sync, Accurate Percentage, Pause Menu Info, Break Reminder
+
+**Decorate**: No Glow, No Particles, No Camera Shake, No Respawn Flash, No Death Sound, Instant Mirror Flip, Hide / Solid / Rainbow Wave Trail and Wave Trail Size, Hide Icon Trail, Rainbow Ground, Hide Progress Bar, Invisible Pause Button, Hide Checkpoint Marks
+
+**Labels** (11 new): Run Start, Last Death, Cheat Indicator, Normal Best, Practice Best, Level Attempts, Level ID, Creator, Y Velocity, Play Mode, Custom Text
+
+**Fix**: Safe Mode now remembers hacks used during the attempt, so turning them off right before the end no longer saves the run
+
 ## v2.3.3
 
 **Shadow Mode** is now the silhouette look used for "guess the level".

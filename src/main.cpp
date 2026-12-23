@@ -11,6 +11,11 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/FMODAudioEngine.hpp>
+#include <Geode/modify/HardStreak.hpp>
+#include <Geode/modify/CCParticleSystemQuad.hpp>
+#include <Geode/modify/CCParticleBatchNode.hpp>
 #include <fmt/format.h>
 #include <algorithm>
 #include <functional>
@@ -44,13 +49,40 @@ namespace moded {
 
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
-        return on("noclip") || on("hitboxes") || on("trajectory") || on("bot-replay") || speed() != 1.f;
+        return on("noclip") || on("hitboxes") || on("trajectory") || on("bot-replay") || speed() != 1.f
+            || on("jump-hack") || on("auto-click") || on("frame-step");
+    }
+
+    // set once a hack was active during the current attempt, so turning it off right before the end does not help
+    inline bool& attemptTainted() {
+        static bool value = false;
+        return value;
+    }
+
+    inline bool blockSaving() { return on("safe-mode") && (cheating() || attemptTainted()); }
+
+    // Frame Stepper: one tap on the Step button lets one physics tick run
+    inline bool& stepQueued() {
+        static bool value = false;
+        return value;
+    }
+
+    // true once the Step button is on screen in the current level
+    inline bool& stepArmed() {
+        static bool value = false;
+        return value;
+    }
+
+    // cached once per frame: particle draw calls are too frequent to read the setting each time
+    inline bool& hideParticles() {
+        static bool value = false;
+        return value;
     }
 
     // Settings that "Disable All Hacks" switches off
     inline constexpr char const* HACK_IDS[] = {
         "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "trajectory", "layout-mode",
-        "bot-record", "bot-replay", "fps-bypass", "speedhack",
+        "bot-record", "bot-replay", "fps-bypass", "speedhack", "jump-hack", "auto-click", "frame-step",
     };
 
     inline void disableHacks() {
@@ -357,28 +389,32 @@ namespace moded {
     }
 
     // --- corner labels and how they look ---
-    inline constexpr int LABEL_COUNT = 21;
+    inline constexpr int LABEL_COUNT = 32;
     inline constexpr char const* LABEL_IDS[LABEL_COUNT] = {
         "fps", "cps", "attempt", "percent", "clock", "accuracy", "deaths", "clicks", "session", "best", "level",
         "runtime", "totaldeaths", "maxcps", "jumps", "date", "frames", "bot", "position", "speed", "mode",
+        "from", "lastdeath", "cheat", "normalbest", "practicebest", "levelattempts", "levelid", "creator", "yvel", "playmode", "custom",
     };
     inline constexpr char const* LABEL_NAMES[LABEL_COUNT] = {
         "FPS counter", "CPS counter", "Attempt counter", "Percentage", "Clock",
         "Noclip accuracy", "Noclip deaths", "Total clicks", "Session time", "Best run", "Level name",
         "Attempt time", "Total deaths", "Max CPS", "Attempt clicks", "Date", "Frame counter",
         "Bot status", "Position", "Speed", "Game mode",
+        "Run start", "Last death", "Cheat indicator", "Normal best", "Practice best", "Level attempts", "Level ID", "Creator", "Y velocity", "Play mode", "Custom text",
     };
     inline constexpr char const* LABEL_SETTINGS[LABEL_COUNT] = {
         "show-fps", "show-cps", "show-attempt", "show-percent", "show-clock",
         "show-accuracy", "show-deaths", "show-clicks", "show-session", "show-best", "show-level",
         "show-runtime", "show-totaldeaths", "show-maxcps", "show-jumps", "show-date", "show-frames",
         "show-bot", "show-position", "show-speed", "show-mode",
+        "show-from", "show-lastdeath", "show-cheat", "show-normalbest", "show-practicebest", "show-levelattempts", "show-levelid", "show-creator", "show-yvel", "show-playmode", "show-custom",
     };
     inline constexpr char const* LABEL_SAMPLES[LABEL_COUNT] = {
         "FPS: 60", "CPS: 8", "Attempt: 12", "98.45%", "12:34",
         "Accuracy: 99.20%", "Deaths: 3", "Clicks: 142", "Time: 05:32", "Best: 87.5%", "Level Name",
         "Run: 12.34s", "Total Deaths: 27", "Max CPS: 14", "Jumps: 31", "2026-12-20", "Frame: 1234",
         "Bot: recording (24 inputs)", "X: 1234.5  Y: 105.0", "Speed: 1.00x", "Mode: Cube",
+        "From: 45.00%", "Last death: 72.31%", "Clean", "Normal: 87%", "Practice: 100%", "Level attempts: 940", "ID: 128", "by Creator", "Y Vel: -4.20", "Practice", "My text",
     };
     inline constexpr int LABELS_PER_PAGE = 6;
     inline constexpr char const* CORNER_NAMES[4] = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
@@ -621,6 +657,15 @@ namespace moded {
                         },
                     },
                     {
+                        "Gameplay hacks - may get you banned",
+                        {
+                            mkToggle("jump-hack", "Jump Hack", true),
+                            mkToggle("auto-click", "Auto Clicker", true),
+                            mkStepper("auto-click-cps", "Clicks per second", 1.0, 1.0, 20.0, 0, "", true, true),
+                            mkToggle("frame-step", "Frame Stepper", true),
+                        },
+                    },
+                    {
                         "Hitbox options",
                         {
                             mkToggle("hitbox-fill", "Hitbox Fill"),
@@ -709,6 +754,36 @@ namespace moded {
                             mkToggle("hide-attempt-label", "Hide Attempt Label"),
                             mkToggle("hide-percent", "Hide Percentage"),
                             mkToggle("hide-practice-buttons", "Hide Practice Buttons"),
+                            mkToggle("hide-progress-bar", "Hide Progress Bar"),
+                        },
+                    },
+                    {
+                        "Effects - visual only",
+                        {
+                            mkToggle("no-glow", "No Glow"),
+                            mkToggle("no-particles", "No Particles"),
+                            mkToggle("no-shake", "No Camera Shake"),
+                            mkToggle("no-spawn-effect", "No Respawn Flash"),
+                            mkToggle("no-death-sound", "No Death Sound"),
+                            mkToggle("instant-mirror", "Instant Mirror Flip"),
+                        },
+                    },
+                    {
+                        "Trails - visual only",
+                        {
+                            mkToggle("hide-wave-trail", "Hide Wave Trail"),
+                            mkStepper("wave-size", "Wave trail size", 0.1, 0.2, 3.0, 1, "x"),
+                            mkToggle("solid-wave", "Solid Wave Trail"),
+                            mkToggle("rainbow-wave", "Rainbow Wave Trail"),
+                            mkToggle("hide-icon-trail", "Hide Icon Trail"),
+                            mkToggle("rainbow-ground", "Rainbow Ground"),
+                        },
+                    },
+                    {
+                        "More hiding - visual only",
+                        {
+                            mkToggle("hide-pause-button", "Invisible Pause Button"),
+                            mkToggle("hide-checkpoints", "Hide Checkpoint Marks"),
                         },
                     },
                     {
@@ -744,6 +819,17 @@ namespace moded {
                             mkToggle("practice-zero-complete", "0% Practice Complete"),
                             mkToggle("auto-checkpoint", "Auto Checkpoints"),
                             mkStepper("auto-checkpoint-interval", "Checkpoint every", 0.5, 1.0, 10.0, 1, "s"),
+                        },
+                    },
+                    {
+                        "Practice tools",
+                        {
+                            mkToggle("startpos-switcher", "StartPos Switcher"),
+                            mkToggle("practice-music", "Practice Music Sync"),
+                            mkToggle("accurate-percent", "Accurate Percentage"),
+                            mkToggle("pause-info", "Pause Menu Info"),
+                            mkToggle("break-reminder", "Break Reminder"),
+                            mkStepper("break-minutes", "Remind every", 5.0, 10.0, 120.0, 0, "m", true),
                         },
                     },
                     {
@@ -838,6 +924,8 @@ namespace moded {
             for (double v : {30.0, 60.0, 90.0, 120.0, 144.0, 165.0, 240.0, 300.0, 360.0, 480.0, 500.0, 1000.0}) add(v);
         } else if (id == "speed") {
             for (double v : {0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0, 5.0, 10.0}) add(v);
+        } else if (id == "wave-size") {
+            for (double v : {0.2, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0}) add(v);
         } else if (id == "menu-fps") {
             for (double v : {15.0, 20.0, 24.0, 30.0, 40.0, 45.0, 60.0}) add(v);
         } else if (id == "respawn-time") {
@@ -883,6 +971,15 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.4.0", {
+                "Hacks: Jump Hack, Auto Clicker, Frame Stepper",
+                "Safe: StartPos Switcher, Practice Music Sync",
+                "Safe: Accurate %, Pause Info, Break Reminder",
+                "Decorate: No Glow / Particles / Shake and more",
+                "Decorate: wave trail options, Rainbow Ground",
+                "11 new labels, including a Cheat indicator",
+                "Safe Mode remembers hacks used in the attempt",
+            }},
             {"v2.3.3", {
                 "Shadow Mode: black icon, blocks, spikes and ground",
                 "Grey background (brightness can be changed)",
@@ -1935,6 +2032,19 @@ class $modify(ModedDirector, CCDirector) {
 // Safe: Confirm Restart / Confirm Exit (pause menu)
 // ---------------------------------------------------------------------
 class $modify(ModedPauseLayer, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+        if (!moded::on("pause-info") || !PlayLayer::get()) return;
+        auto const& stats = moded::session();
+        int total = static_cast<int>(std::chrono::duration<double>(moded::Clock::now() - stats.start).count());
+        auto text = fmt::format("Attempts {} | Deaths {} | Best {:.1f}% | {:02}:{:02}", stats.attempts, stats.deaths, stats.best, total / 60, total % 60);
+        auto label = CCLabelBMFont::create(text.c_str(), "chatFont.fnt");
+        label->setScale(0.6f);
+        label->setAnchorPoint({0.f, 1.f});
+        label->setPosition({6.f, CCDirector::get()->getWinSize().height - 4.f});
+        this->addChild(label, 20);
+    }
+
     void onRestart(CCObject* sender) {
         if (!moded::on("confirm-restart")) {
             PauseLayer::onRestart(sender);
@@ -1976,7 +2086,15 @@ class $modify(ModedPlayerObject, PlayerObject) {
                 moded::botRecord(true, second, static_cast<int>(button));
             }
         }
+        if (pl && button == PlayerButton::Jump && moded::on("jump-hack") && (this == pl->m_player1 || this == pl->m_player2)) {
+            m_isOnGround = true;
+        }
         return PlayerObject::pushButton(button);
+    }
+
+    void playSpawnEffect() {
+        if (PlayLayer::get() && moded::on("no-spawn-effect")) return;
+        PlayerObject::playSpawnEffect();
     }
 
     bool releaseButton(PlayerButton button) {
@@ -2081,6 +2199,27 @@ class $modify(ModedPlayLayer, PlayLayer) {
         CCDrawNode* hitboxNode = nullptr;
         std::deque<CCRect> trail;
 
+        // Auto Clicker
+        bool autoHeld = false;
+        float autoTimer = 0.f;
+        // StartPos Switcher
+        std::vector<StartPosObject*> startPositions;
+        int startPosIndex = -1;
+        CCMenu* startPosMenu = nullptr;
+        CCLabelBMFont* startPosText = nullptr;
+        // Frame Stepper
+        CCMenu* stepMenu = nullptr;
+        // trails, ground, HUD
+        bool waveHidden = false;
+        bool waveRainbow = false;
+        bool trailHidden = false;
+        bool glowHidden = false;
+        ccColor3B waveColor1 = ccc3(255, 255, 255);
+        ccColor3B waveColor2 = ccc3(255, 255, 255);
+        moded::HiddenNode hideProgress;
+        int pauseOpacity = -1;
+        float lastDeath = -1.f;
+
         Fields() {
             for (auto& font : fontApplied) font = -1;
         }
@@ -2088,6 +2227,11 @@ class $modify(ModedPlayLayer, PlayLayer) {
 
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();
+        moded::attemptTainted() = false;
+        moded::stepQueued() = false;
+        moded::stepArmed() = false;
+        if (moded::on("practice-music")) m_practiceMusicSync = true;
+        this->setupModedStartPos();
         moded::session() = moded::SessionStats{};
         moded::totalClicks() = 0;
         moded::attemptClicks() = 0;
@@ -2150,6 +2294,200 @@ class $modify(ModedPlayLayer, PlayLayer) {
         }
     }
 
+    void addObject(GameObject* object) {
+        PlayLayer::addObject(object);
+        if (object && object->m_objectID == 31) {
+            m_fields->startPositions.push_back(static_cast<StartPosObject*>(object));
+        }
+    }
+
+    void togglePracticeMode(bool practice) {
+        if (moded::on("practice-music")) m_practiceMusicSync = true;
+        PlayLayer::togglePracticeMode(practice);
+    }
+
+    void updateProgressbar() {
+        PlayLayer::updateProgressbar();
+        if (moded::on("accurate-percent") && m_percentageLabel) {
+            int decimals = std::clamp(static_cast<int>(Mod::get()->getSettingValue<int64_t>("percent-decimals")), 0, 3);
+            m_percentageLabel->setString(fmt::format("{:.{}f}%", this->getCurrentPercent(), decimals).c_str());
+        }
+    }
+
+    // --- StartPos Switcher: < > at the bottom of the screen, only in levels that have start positions ---
+    void setupModedStartPos() {
+        auto f = m_fields.self();
+        if (!moded::on("startpos-switcher") || f->startPositions.empty() || !m_uiLayer) return;
+        std::sort(f->startPositions.begin(), f->startPositions.end(), [](StartPosObject* a, StartPosObject* b) {
+            return a->getPositionX() < b->getPositionX();
+        });
+        for (size_t i = 0; i < f->startPositions.size(); ++i) {
+            if (f->startPositions[i] == m_startPosObject) f->startPosIndex = static_cast<int>(i);
+        }
+        auto win = CCDirector::get()->getWinSize();
+        f->startPosMenu = CCMenu::create();
+        f->startPosMenu->setPosition({win.width / 2.f, 22.f});
+        auto arrow = [&](char const* text, float x, int dir) {
+            auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+            label->setOpacity(150);
+            auto item = CCMenuItemSpriteExtra::create(label, this, menu_selector(ModedPlayLayer::onModedStartPos));
+            item->setTag(dir);
+            item->setPosition({x, 0.f});
+            f->startPosMenu->addChild(item);
+        };
+        arrow("<", -50.f, -1);
+        arrow(">", 50.f, 1);
+        f->startPosText = CCLabelBMFont::create("", "bigFont.fnt");
+        f->startPosText->setScale(0.45f);
+        f->startPosText->setOpacity(150);
+        f->startPosMenu->addChild(f->startPosText);
+        this->updateModedStartPosText();
+        m_uiLayer->addChild(f->startPosMenu, 110);
+    }
+
+    void updateModedStartPosText() {
+        auto f = m_fields.self();
+        if (f->startPosText) {
+            f->startPosText->setString(fmt::format("{}/{}", f->startPosIndex + 1, f->startPositions.size()).c_str());
+        }
+    }
+
+    void onModedStartPos(CCObject* sender) {
+        auto f = m_fields.self();
+        int count = static_cast<int>(f->startPositions.size());
+        if (count == 0 || m_hasCompletedLevel) return;
+        // -1 is the beginning of the level
+        int next = f->startPosIndex + static_cast<CCNode*>(sender)->getTag();
+        if (next < -1) next = count - 1;
+        if (next >= count) next = -1;
+        f->startPosIndex = next;
+        m_startPosObject = next < 0 ? nullptr : f->startPositions[next];
+        for (int i = m_checkpointArray ? static_cast<int>(m_checkpointArray->count()) : 0; i > 0; --i) this->removeCheckpoint(false);
+        m_isTestMode = true;  // runs after switching are never saved
+        this->resetLevel();
+        m_isTestMode = true;
+        this->startMusic();
+        this->updateModedStartPosText();
+    }
+
+    void onModedStep(CCObject*) { moded::stepQueued() = true; }
+
+    void updateModedHacks(float dt) {
+        auto f = m_fields.self();
+        if (moded::cheating()) moded::attemptTainted() = true;
+
+        bool autoOn = moded::on("auto-click") && m_player1 && !m_player1->m_isDead && !m_hasCompletedLevel;
+        if (autoOn) {
+            float cps = static_cast<float>(std::clamp<int64_t>(Mod::get()->getSettingValue<int64_t>("auto-click-cps"), 1, 20));
+            f->autoTimer += dt;
+            if (f->autoTimer >= 0.5f / cps) {
+                f->autoTimer = 0.f;
+                f->autoHeld = !f->autoHeld;
+                this->handleButton(f->autoHeld, 1, true);
+            }
+        } else if (f->autoHeld) {
+            f->autoHeld = false;
+            this->handleButton(false, 1, true);
+        }
+
+        bool step = moded::on("frame-step");
+        if (step && !f->stepMenu && m_uiLayer) {
+            auto win = CCDirector::get()->getWinSize();
+            f->stepMenu = CCMenu::create();
+            f->stepMenu->setPosition({win.width - 45.f, 45.f});
+            auto label = CCLabelBMFont::create("Step", "bigFont.fnt");
+            label->setScale(0.7f);
+            f->stepMenu->addChild(CCMenuItemSpriteExtra::create(label, this, menu_selector(ModedPlayLayer::onModedStep)));
+            m_uiLayer->addChild(f->stepMenu, 110);
+        }
+        if (f->stepMenu) f->stepMenu->setVisible(step);
+        moded::stepArmed() = step && f->stepMenu;
+    }
+
+    // trails, ground, glow and HUD parts (all visual)
+    void updateModedExtras() {
+        auto f = m_fields.self();
+        moded::hideParticles() = moded::on("no-particles");
+
+        bool hideWave = moded::on("hide-wave-trail");
+        bool rainbowWave = moded::on("rainbow-wave");
+        bool hideTrail = moded::on("hide-icon-trail");
+        if (m_player1 && m_player1->m_waveTrail && m_player2 && m_player2->m_waveTrail) {
+            auto w1 = m_player1->m_waveTrail;
+            auto w2 = m_player2->m_waveTrail;
+            if (hideWave) { w1->setVisible(false); w2->setVisible(false); f->waveHidden = true; }
+            else if (f->waveHidden) { w1->setVisible(true); w2->setVisible(true); f->waveHidden = false; }
+            if (rainbowWave) {
+                if (!f->waveRainbow) { f->waveColor1 = w1->getColor(); f->waveColor2 = w2->getColor(); f->waveRainbow = true; }
+                w1->setColor(moded::hsv(moded::rainbowHue()));
+                w2->setColor(moded::hsv(moded::rainbowHue(180.f)));
+            } else if (f->waveRainbow) {
+                w1->setColor(f->waveColor1);
+                w2->setColor(f->waveColor2);
+                f->waveRainbow = false;
+            }
+        }
+        if (hideTrail || f->trailHidden) {
+            for (auto player : {m_player1, m_player2}) {
+                if (!player) continue;
+                if (player->m_regularTrail) player->m_regularTrail->setVisible(!hideTrail);
+                if (player->m_shipStreak) player->m_shipStreak->setVisible(!hideTrail);
+            }
+            f->trailHidden = hideTrail;
+        }
+
+        if (moded::on("rainbow-ground") && !moded::on("shadow-mode") && !moded::on("layout-mode")) {
+            auto color = moded::hsv(moded::rainbowHue(60.f), 0.8f, 0.9f);
+            moded::tintTree(m_groundLayer, &color, 4);
+            moded::tintTree(m_groundLayer2, &color, 4);
+        }
+
+        bool noGlow = moded::on("no-glow");
+        if ((noGlow || f->glowHidden) && m_objects) {
+            float px = m_player1 ? m_player1->getPositionX() : 0.f;
+            float range = CCDirector::get()->getWinSize().width * 2.f;
+            for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj || !obj->m_glowSprite) continue;
+                if (noGlow && std::abs(obj->getPositionX() - px) > range) continue;
+                obj->m_glowSprite->setVisible(!noGlow);
+            }
+            f->glowHidden = noGlow;
+        }
+
+        moded::hideNode(m_progressBar, moded::on("hide-progress-bar"), f->hideProgress);
+
+        // the pause button stays tappable, it is only invisible
+        if (m_uiLayer && m_uiLayer->m_pauseBtn) {
+            if (auto sprite = typeinfo_cast<CCSprite*>(m_uiLayer->m_pauseBtn->getNormalImage())) {
+                if (moded::on("hide-pause-button")) {
+                    if (f->pauseOpacity < 0) f->pauseOpacity = sprite->getOpacity();
+                    sprite->setOpacity(0);
+                } else if (f->pauseOpacity >= 0) {
+                    sprite->setOpacity(static_cast<GLubyte>(f->pauseOpacity));
+                    f->pauseOpacity = -1;
+                }
+            }
+        }
+
+        if (moded::on("hide-checkpoints") && m_checkpointArray) {
+            for (auto checkpoint : CCArrayExt<CheckpointObject*>(m_checkpointArray)) {
+                if (checkpoint && checkpoint->m_physicalCheckpointObject) checkpoint->m_physicalCheckpointObject->setVisible(false);
+            }
+        }
+    }
+
+    // Break Reminder: time since the last reminder, across levels
+    void updateModedBreak() {
+        static auto last = moded::Clock::now();
+        auto now = moded::Clock::now();
+        if (!moded::on("break-reminder")) { last = now; return; }
+        auto minutes = Mod::get()->getSettingValue<int64_t>("break-minutes");
+        if (now - last >= std::chrono::minutes(minutes)) {
+            last = now;
+            Notification::create(fmt::format("{} minutes played - take a short break!", minutes), NotificationIcon::Info, 4.f)->show();
+        }
+    }
+
     void resetLevel() {
         auto f = m_fields.self();
 
@@ -2182,6 +2520,9 @@ class $modify(ModedPlayLayer, PlayLayer) {
         f->flashAlpha = 0.f;
         f->respawnQueued = false;
         moded::attemptClicks() = 0;
+        moded::attemptTainted() = moded::cheating();
+        f->autoHeld = false;
+        f->autoTimer = 0.f;
         moded::botRestart();
         if (moded::botReplaying()) moded::botInject(this);  // the clicks recorded for the very first frame
 
@@ -2242,12 +2583,14 @@ class $modify(ModedPlayLayer, PlayLayer) {
     // so Safe Mode still protects the level that is being left
     void onQuit() {
         PlayLayer::onQuit();
+        moded::attemptTainted() = false;
         if (moded::on("hacks-off-exit")) moded::disableHacks();
     }
 
     // a real death (not one blocked by Noclip): Death Flash and the Death Percent Popup
     void onModedRealDeath() {
         auto f = m_fields.self();
+        f->lastDeath = this->getCurrentPercent();
         if (moded::on("death-flash")) {
             f->flashColor = ccc3(255, 255, 255);
             f->flashAlpha = 0.6f;
@@ -2286,7 +2629,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
             Notification::create("Bot: " + message, saved ? NotificationIcon::Success : NotificationIcon::Error, 3.f)->show();
         }
 
-        if (moded::on("safe-mode") && moded::cheating()) {
+        if (moded::blockSaving()) {
             if (!f->forcedTest) {
                 f->originalTest = m_isTestMode;
                 f->forcedTest = true;
@@ -2314,10 +2657,13 @@ class $modify(ModedPlayLayer, PlayLayer) {
         this->updateModedRainbow();
         this->updateModedCheckpoints(dt);
         this->updateModedDecorate();
+        this->updateModedExtras();
         this->updateModedVisuals();  // after rainbow / decorate, so Shadow and Layout Mode are not painted over
         this->updateModedScreenFx();
         this->updateModedLabels();
         this->updateModedSession();
+        this->updateModedHacks(dt);
+        this->updateModedBreak();
 
         // Showcase bot: this frame is over. Count it, then press / release what was recorded for the next one
         ++moded::botFrame();
@@ -3044,6 +3390,21 @@ class $modify(ModedPlayLayer, PlayLayer) {
                                  : p->m_isDart ? "Wave" : p->m_isRobot ? "Robot" : p->m_isSpider ? "Spider" : "Cube";
                 return fmt::format("Mode: {}", mode);
             }
+            case 21: return fmt::format("From: {:.2f}%", f->attemptStartPercent);
+            case 22: return f->lastDeath < 0.f ? std::string("Last death: -") : fmt::format("Last death: {:.2f}%", f->lastDeath);
+            case 23: return moded::blockSaving() ? "Hacks: not saving" : (moded::cheating() || moded::attemptTainted()) ? "CHEATING - Safe Mode OFF" : "Clean";
+            case 24: return m_level ? fmt::format("Normal: {}%", m_level->m_normalPercent.value()) : std::string();
+            case 25: return m_level ? fmt::format("Practice: {}%", m_level->m_practicePercent) : std::string();
+            case 26: return m_level ? fmt::format("Level attempts: {}", m_level->m_attempts.value()) : std::string();
+            case 27: return (m_level && !moded::on("shadow-mode")) ? fmt::format("ID: {}", m_level->m_levelID.value()) : std::string();
+            case 28: {
+                if (!m_level || moded::on("shadow-mode")) return std::string();
+                std::string creator = m_level->m_creatorName;
+                return creator.empty() ? std::string() : "by " + creator;
+            }
+            case 29: return m_player1 ? fmt::format("Y Vel: {:.2f}", m_player1->m_yVelocity) : std::string();
+            case 30: return m_isTestMode ? "Test" : m_isPracticeMode ? "Practice" : "Normal";
+            case 31: return Mod::get()->getSettingValue<std::string>("custom-text");
             default: return std::string();
         }
     }
@@ -3108,6 +3469,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
             label->setScale(s.scale);
             label->setOpacity(static_cast<GLubyte>(s.opacity * 255 / 100));
             label->setColor(rainbowLabels ? moded::hsv(labelHue + 17.f * static_cast<float>(i), 0.7f, 1.f) : moded::paletteColor(s.color));
+            if (i == 23) {  // cheat indicator: green clean, orange protected, red unprotected
+                bool used = moded::cheating() || moded::attemptTainted();
+                label->setColor(!used ? ccc3(100, 255, 120) : moded::on("safe-mode") ? ccc3(255, 170, 50) : ccc3(255, 60, 60));
+            }
             label->setAnchorPoint({right ? 1.f : 0.f, 0.5f});
 
             float x = right ? win.width - 8.f : 8.f;
@@ -3133,7 +3498,68 @@ class $modify(ModedScheduler, CCScheduler) {
             }
         }
         moded::updateAudioPitch(speed);
-        CCScheduler::update(dt * speed);
+        float scaled = dt * speed;
+        if (moded::on("frame-step") && moded::stepArmed()) {
+            auto pl = PlayLayer::get();
+            // only freeze a running attempt: level start, death, pause and level end stay normal
+            if (pl && !pl->m_isPaused && !pl->m_hasCompletedLevel && pl->m_player1 && !pl->m_player1->m_isDead && moded::botFrame() > 2) {
+                if (!moded::stepQueued()) return;
+                moded::stepQueued() = false;
+                scaled = 1.f / 240.f;
+            }
+        }
+        CCScheduler::update(scaled);
+    }
+};
+
+// ---------------------------------------------------------------------
+// Decorate: camera shake, mirror flip, death sound, wave trail, particles
+// ---------------------------------------------------------------------
+class $modify(ModedBaseGameLayer, GJBaseGameLayer) {
+    void shakeCamera(float duration, float strength, float interval) {
+        if (PlayLayer::get() && moded::on("no-shake")) return;
+        GJBaseGameLayer::shakeCamera(duration, strength, interval);
+    }
+
+    void toggleFlipped(bool flip, bool noEffects) {
+        GJBaseGameLayer::toggleFlipped(flip, noEffects || (PlayLayer::get() && moded::on("instant-mirror")));
+    }
+};
+
+class $modify(ModedAudio, FMODAudioEngine) {
+    int playEffect(std::string path, float speed, float p2, float volume) {
+        if (PlayLayer::get() && moded::on("no-death-sound") && std::string(path).find("explode_11") != std::string::npos) return 0;
+        return FMODAudioEngine::playEffect(path, speed, p2, volume);
+    }
+};
+
+class $modify(ModedStreak, HardStreak) {
+    void updateStroke(float dt) {
+        if (!PlayLayer::get()) {
+            HardStreak::updateStroke(dt);
+            return;
+        }
+        float size = m_waveSize;
+        bool solid = m_isSolid;
+        m_waveSize *= static_cast<float>(Mod::get()->getSettingValue<double>("wave-size"));
+        if (moded::on("solid-wave")) m_isSolid = true;
+        HardStreak::updateStroke(dt);
+        m_waveSize = size;
+        m_isSolid = solid;
+    }
+};
+
+class $modify(ModedParticles, CCParticleSystemQuad) {
+    void draw() {
+        if (moded::hideParticles() && PlayLayer::get()) return;
+        CCParticleSystemQuad::draw();
+    }
+};
+
+class $modify(ModedParticleBatch, CCParticleBatchNode) {
+    void draw() {
+        if (moded::hideParticles() && PlayLayer::get()) return;
+        CCParticleBatchNode::draw();
     }
 };
 
@@ -3155,7 +3581,7 @@ class $modify(ModedGameManager, GameManager) {
 // ---------------------------------------------------------------------
 class $modify(ModedLevel, GJGameLevel) {
     void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChkValid) {
-        if (moded::on("safe-mode") && moded::cheating()) {
+        if (moded::blockSaving()) {
             log::info("Moded Safe Mode: progress not saved ({}%)", percent);
             return;
         }
