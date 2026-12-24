@@ -14,7 +14,7 @@ Tabs with many options have pages: use the **<** and **>** buttons in the bottom
 - **SpeedHack** (red) - speed multiplier with presets, SpeedHack Audio, speed only inside levels. May get you banned.
 - **Bot** (red) - showcase bot: record your clicks, save one macro per level and replay it. May get you banned.
 - **Labels** - 32 labels, including FPS, CPS, Noclip Accuracy, Attempt Time, Total Deaths, Max CPS, Position, Speed and Game mode. Choose the corner, size, opacity, color and font of each one.
-- **Intro cutscene** with music on the main menu; the Moded button can be dragged anywhere.
+- **Intro cutscene** with music the first time you open the panel; the Moded button can be dragged anywhere.
 - **New in v2.4.0** - see the changelog for the new hacks, practice tools, visual options and labels.
 - **Info** - number of features, categories, changelog and community link.
 

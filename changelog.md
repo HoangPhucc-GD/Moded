@@ -1,5 +1,9 @@
 # Moded Changelog
 
+## v2.5.1
+
+- The intro cutscene now plays only when the Moded panel is opened (first time after launch, outside levels), not on the main menu
+
 ## v2.5.0
 
 - **Fix**: the floating Moded button can now be dragged anywhere; its position is saved

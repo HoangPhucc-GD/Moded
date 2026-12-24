@@ -5,7 +5,6 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PlayLayer.hpp>
-#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/CCDirector.hpp>
@@ -981,6 +980,10 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.5.1", {
+                "The intro plays when you first open this panel",
+                "It no longer plays on the game's main menu",
+            }},
             {"v2.5.0", {
                 "The Moded button can be dragged anywhere",
                 "Its position is saved",
@@ -1159,7 +1162,7 @@ $on_mod(Loaded) {
 }
 
 // ---------------------------------------------------------------------
-// Intro cutscene: plays the first time the main menu opens. Timed with a real clock (not the game's dt),
+// Intro cutscene: plays the first time the Moded panel is opened. Timed with a real clock (not the game's dt),
 // so it stays in step with the music even when a frame is slow or SpeedHack is on.
 // ---------------------------------------------------------------------
 class ModedIntro : public CCLayer {
@@ -1182,6 +1185,7 @@ protected:
     float m_exitAt = EXIT;
     float m_fade = 0.8f;
     float m_logoScale = 1.f;
+    std::function<void()> m_done;  // runs when the cutscene is over (opens the panel)
 
     static float prog(float t, float start, float duration) { return std::clamp((t - start) / duration, 0.f, 1.f); }
     static float easeOut(float x) { float y = 1.f - x; return 1.f - y * y * y; }
@@ -1388,31 +1392,19 @@ protected:
         // the song loops as menu music until you play a level or come back to the menu
         if (!moded::on("intro-keep-music")) GameManager::sharedState()->fadeInMenuMusic();
         this->runAction(CCRemoveSelf::create());
+        if (m_done) m_done();
     }
 
 public:
-    static ModedIntro* create() {
+    static ModedIntro* create(std::function<void()> done) {
         auto ret = new ModedIntro();
+        ret->m_done = std::move(done);
         if (ret->init()) {
             ret->autorelease();
             return ret;
         }
         delete ret;
         return nullptr;
-    }
-};
-
-class $modify(ModedMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        static bool played = false;  // once per game launch
-        if (!played) {
-            played = true;
-            if (moded::on("intro-cutscene")) {
-                if (auto intro = ModedIntro::create()) this->addChild(intro, 1000);
-            }
-        }
-        return true;
     }
 };
 
@@ -2075,13 +2067,13 @@ protected:
         int action = static_cast<CCNode*>(sender)->getTag();
         if (action == moded::ActPlayIntro) {
             auto scene = CCDirector::get()->getRunningScene();
-            auto menu = scene ? scene->getChildByType<MenuLayer>(0) : nullptr;
-            if (!menu) {
-                Notification::create("Open this from the main menu", NotificationIcon::Warning, 2.f)->show();
+            if (!scene || PlayLayer::get()) {  // the song would replace the level's music
+                Notification::create("Not available inside a level", NotificationIcon::Warning, 2.f)->show();
                 return;
             }
             this->onClose(nullptr);
-            if (auto intro = ModedIntro::create()) menu->addChild(intro, 1000);
+            auto intro = ModedIntro::create([] { if (auto popup = ModedPopup::create()) popup->show(); });
+            if (intro) scene->addChild(intro, 20000);
             return;
         }
         std::string message;
@@ -2328,8 +2320,21 @@ protected:
 
     void onOpen() {
         auto scene = CCDirector::get()->getRunningScene();
-        if (!scene || scene->getChildByID("moded-panel"_spr)) return;
-        if (auto popup = ModedPopup::create()) popup->show();
+        if (!scene || scene->getChildByID("moded-panel"_spr) || moded::introActive()) return;
+
+        auto openPanel = [] { if (auto popup = ModedPopup::create()) popup->show(); };
+
+        // first time the panel is opened after launch: cutscene first, then the panel.
+        // Not inside a level, because the song would replace the level's music
+        static bool introPlayed = false;
+        if (!introPlayed && !PlayLayer::get() && moded::on("intro-cutscene")) {
+            if (auto intro = ModedIntro::create(openPanel)) {
+                introPlayed = true;
+                scene->addChild(intro, 20000);
+                return;
+            }
+        }
+        openPanel();
     }
 
 public:

@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.5.0",
+	"version": "v2.5.1",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -930,13 +930,13 @@
 			"type": "bool",
 			"default": true,
 			"name": "Intro Cutscene",
-			"description": "Play the Moded cutscene with music the first time the main menu opens."
+			"description": "Play the cutscene with music the first time you open the Moded panel after launching the game (not inside a level)."
 		},
 		"intro-keep-music": {
 			"type": "bool",
 			"default": true,
 			"name": "Keep Intro Music",
-			"description": "Keep the song playing in the menu after the cutscene. Off: the normal menu music returns."
+			"description": "Keep the song playing after the cutscene. Off: the normal menu music returns."
 		}
 	},
 	"resources": {
