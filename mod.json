@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.4.0",
+	"version": "v2.5.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
@@ -925,6 +925,18 @@
 			"default": "Moded",
 			"name": "Custom Label Text",
 			"description": "Text of the Custom Text label."
+		},
+		"intro-cutscene": {
+			"type": "bool",
+			"default": true,
+			"name": "Intro Cutscene",
+			"description": "Play the Moded cutscene with music the first time the main menu opens."
+		},
+		"intro-keep-music": {
+			"type": "bool",
+			"default": true,
+			"name": "Keep Intro Music",
+			"description": "Keep the song playing in the menu after the cutscene. Off: the normal menu music returns."
 		}
 	},
 	"resources": {
@@ -937,6 +949,9 @@
 			"resources/moded-tab-pink.png",
 			"resources/moded-tab-pink-on.png",
 			"resources/moded-button.png"
+		],
+		"files": [
+			"resources/Victory_Time.mp3"
 		]
 	}
 }

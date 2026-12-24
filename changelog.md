@@ -1,5 +1,11 @@
 # Moded Changelog
 
+## v2.5.0
+
+- **Fix**: the floating Moded button can now be dragged anywhere; its position is saved
+- **Intro cutscene** with music the first time the main menu opens (tap to skip)
+- Decorate tab: Intro Cutscene, Keep Intro Music, Play Intro
+
 ## v2.4.0
 
 **Hacks**: Jump Hack, Auto Clicker (1-20 CPS), Frame Stepper

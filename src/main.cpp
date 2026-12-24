@@ -5,6 +5,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/CCDirector.hpp>
@@ -69,6 +70,12 @@ namespace moded {
 
     // true once the Step button is on screen in the current level
     inline bool& stepArmed() {
+        static bool value = false;
+        return value;
+    }
+
+    // the floating button stays away while the intro cutscene is on screen
+    inline bool& introActive() {
         static bool value = false;
         return value;
     }
@@ -520,7 +527,7 @@ namespace moded {
     // BEGIN-UI-DATA (plain C++ only, no Geode types)
     // --- panel pages: every tab is a list of pages, every page a header + a list of rows ---
     enum class RowKind { Toggle, Stepper, Presets, Cycle, Action };
-    enum Act { ActNone = 0, ActDisableHacks = 1, ActBotSave = 2, ActBotLoad = 3, ActBotClear = 4 };
+    enum Act { ActNone = 0, ActDisableHacks = 1, ActBotSave = 2, ActBotLoad = 3, ActBotClear = 4, ActPlayIntro = 5 };
 
     inline constexpr char const* HB_COLOR_NAMES[8] = {
         "Yellow", "Red", "Blue", "Cyan", "Green", "Pink", "Orange", "White",
@@ -787,11 +794,14 @@ namespace moded {
                         },
                     },
                     {
-                        "Moded button",
+                        "Moded button & intro",
                         {
                             mkCycle("button-color", "Button color", BUTTON_COLOR_NAMES, 9),
                             mkStepper("button-opacity", "Button opacity", 10.0, 20.0, 100.0, 0, "%"),
                             mkStepper("button-size", "Button size", 0.1, 0.5, 1.5, 1, "x"),
+                            mkToggle("intro-cutscene", "Intro Cutscene"),
+                            mkToggle("intro-keep-music", "Keep Intro Music"),
+                            mkAction(ActPlayIntro, "Play Intro"),
                         },
                     },
                 },
@@ -971,6 +981,12 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.5.0", {
+                "The Moded button can be dragged anywhere",
+                "Its position is saved",
+                "New intro cutscene with music on the main menu",
+                "Decorate: intro on/off, keep music, Play Intro",
+            }},
             {"v2.4.0", {
                 "Hacks: Jump Hack, Auto Clicker, Frame Stepper",
                 "Safe: StartPos Switcher, Practice Music Sync",
@@ -1141,6 +1157,264 @@ $on_mod(Loaded) {
     log::info("Moded {} by HoangPhuccGD loaded", Mod::get()->getVersion().toVString());
     log::info("Join the community: {}", moded::DISCORD);
 }
+
+// ---------------------------------------------------------------------
+// Intro cutscene: plays the first time the main menu opens. Timed with a real clock (not the game's dt),
+// so it stays in step with the music even when a frame is slow or SpeedHack is on.
+// ---------------------------------------------------------------------
+class ModedIntro : public CCLayer {
+protected:
+    // seconds, placed on the beats of Victory_Time.mp3
+    static constexpr float BEAT = 0.691f, LOGO = 1.00f, TITLE = 2.39f, DROP = 3.76f, INFO = 4.46f, EXIT = 6.52f;
+
+    CCLayerColor* m_back = nullptr;
+    CCLayerColor* m_flash = nullptr;
+    CCDrawNode* m_draw = nullptr;
+    CCSprite* m_logo = nullptr;
+    std::vector<CCLabelBMFont*> m_letters;
+    std::vector<float> m_letterX;
+    CCLabelBMFont* m_author = nullptr;
+    CCLabelBMFont* m_info = nullptr;
+    CCLabelBMFont* m_skip = nullptr;
+    moded::Clock::time_point m_start;
+    int m_ticks = 0;
+    float m_time = 0.f;
+    float m_exitAt = EXIT;
+    float m_fade = 0.8f;
+    float m_logoScale = 1.f;
+
+    static float prog(float t, float start, float duration) { return std::clamp((t - start) / duration, 0.f, 1.f); }
+    static float easeOut(float x) { float y = 1.f - x; return 1.f - y * y * y; }
+    static float easeBack(float x) { float y = x - 1.f; return 1.f + 2.70158f * y * y * y + 1.70158f * y * y; }
+    static GLubyte alpha8(float a) { return static_cast<GLubyte>(std::clamp(a, 0.f, 1.f) * 255.f); }
+    static float noise(int i, float k) { float v = std::sin(static_cast<float>(i) * k) * 43758.5453f; return v - std::floor(v); }
+
+    CCLabelBMFont* makeText(char const* text, char const* font, float scale, CCPoint pos) {
+        auto label = CCLabelBMFont::create(text, font);
+        label->setScale(scale);
+        label->setPosition(pos);
+        label->setOpacity(0);
+        this->addChild(label, 3);
+        return label;
+    }
+
+    bool init() override {
+        if (!CCLayer::init()) return false;
+        auto win = CCDirector::get()->getWinSize();
+
+        m_back = CCLayerColor::create(ccc4(5, 8, 24, 255), win.width, win.height);
+        this->addChild(m_back, 0);
+        m_draw = CCDrawNode::create();
+        m_draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
+        this->addChild(m_draw, 1);
+
+        m_logo = CCSprite::create(fmt::format("{}/moded-button.png", Mod::get()->getID()).c_str());
+        if (m_logo) {
+            m_logoScale = win.height * 0.34f / std::max(1.f, m_logo->getContentSize().height);
+            m_logo->setPosition({win.width / 2.f, win.height * 0.66f});
+            m_logo->setOpacity(0);
+            this->addChild(m_logo, 2);
+        }
+
+        // "MODED", one label per letter so each can drop on its own
+        float total = 0.f;
+        for (char c : std::string("MODED")) {
+            auto letter = this->makeText(std::string(1, c).c_str(), "goldFont.fnt", 1.5f, {0.f, win.height * 0.37f});
+            m_letters.push_back(letter);
+            total += letter->getScaledContentSize().width;
+        }
+        float x = win.width / 2.f - total / 2.f;
+        for (auto letter : m_letters) {
+            float w = letter->getScaledContentSize().width;
+            m_letterX.push_back(x + w / 2.f);
+            x += w;
+        }
+
+        int features = moded::LABEL_COUNT;
+        for (int t = 0; t < moded::DATA_TABS; ++t) features += moded::featureCount(t);
+        m_author = this->makeText("by HoangPhuccGD", "bigFont.fnt", 0.5f, {win.width / 2.f, win.height * 0.22f});
+        auto info = fmt::format("{}  -  {} features", Mod::get()->getVersion().toVString(), features);
+        m_info = this->makeText(info.c_str(), "bigFont.fnt", 0.32f, {win.width / 2.f, win.height * 0.14f});
+        m_info->setColor(ccc3(110, 235, 255));
+        m_skip = this->makeText("Tap to skip", "chatFont.fnt", 0.6f, {win.width - 45.f, 14.f});
+
+        m_flash = CCLayerColor::create(ccc4(255, 255, 255, 0), win.width, win.height);
+        this->addChild(m_flash, 4);
+
+        this->setTouchEnabled(true);
+        this->scheduleUpdate();
+        return true;
+    }
+
+    // above the game's menus and the Moded button: nothing behind can be tapped during the cutscene
+    void registerWithTouchDispatcher() override {
+        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -700, true);
+    }
+
+    bool ccTouchBegan(CCTouch*, CCEvent*) override {
+        if (m_time > 0.3f && m_time < m_exitAt) {  // skip: fade out from here
+            m_exitAt = m_time;
+            m_fade = 0.35f;
+        }
+        return true;
+    }
+
+    void onEnter() override {
+        CCLayer::onEnter();
+        moded::introActive() = true;
+    }
+
+    void onExit() override {
+        moded::introActive() = false;
+        CCLayer::onExit();
+    }
+
+    static void playSong() {
+        auto path = Mod::get()->getResourcesDir() / "Victory_Time.mp3";
+        if (!path.exists()) return;
+        FMODAudioEngine::sharedEngine()->playMusic(path.string(), true, 0.f, 0);
+    }
+
+    void update(float) override {
+        if (m_ticks < 3) {  // let the loading hitch pass, then start the music and the clock together
+            if (++m_ticks == 3) {
+                m_start = moded::Clock::now();
+                playSong();
+            }
+            return;
+        }
+        m_time = std::chrono::duration<float>(moded::Clock::now() - m_start).count();
+        float t = m_time;
+        float out = prog(t, m_exitAt, m_fade);
+        float exit = out * out * out;
+        float keep = 1.f - exit;
+        if (out >= 1.f) {
+            this->finish();
+            return;
+        }
+
+        auto win = CCDirector::get()->getWinSize();
+        CCPoint center = {win.width / 2.f, win.height * 0.66f};
+        m_back->setOpacity(alpha8(keep));
+        m_draw->clear();
+
+        // rising neon dust
+        for (int i = 0; i < 40; ++i) {
+            float px = noise(i, 12.9898f) * win.width;
+            float py = std::fmod(noise(i, 78.233f) * win.height + t * (12.f + 30.f * noise(i, 39.425f)), win.height);
+            float a = (0.2f + 0.4f * noise(i, 4.1f)) * prog(t, 0.2f, 1.f) * keep;
+            m_draw->drawDot({px, py}, 0.8f + 1.6f * noise(i, 9.7f), i % 2 ? ccc4f(0.3f, 0.9f, 1.f, a) : ccc4f(1.f, 0.35f, 0.65f, a));
+        }
+
+        // lines sweeping in from both sides, meeting on the first beat
+        float lineAlpha = (1.f - prog(t, LOGO, 0.35f)) * keep;
+        for (int i = 0; lineAlpha > 0.f && i < 4; ++i) {
+            float head = easeOut(prog(t, 0.08f * i, LOGO - 0.08f * i)) * center.x;
+            float tail = easeOut(prog(t, 0.3f + 0.08f * i, 0.9f)) * center.x;
+            float y = center.y + (static_cast<float>(i) - 1.5f) * 14.f;
+            m_draw->drawSegment({tail, y}, {head, y}, 1.5f, ccc4f(0.2f, 0.9f, 1.f, lineAlpha));
+            m_draw->drawSegment({win.width - tail, y + 6.f}, {win.width - head, y + 6.f}, 1.5f, ccc4f(1.f, 0.3f, 0.65f, lineAlpha));
+        }
+
+        // soft glow behind the logo, pulsing on every beat
+        float pulse = t < LOGO ? 0.f : std::exp(-7.f * std::fmod(t - LOGO, BEAT));
+        float shown = easeOut(prog(t, LOGO, 0.6f));
+        for (int i = 0; i < 4; ++i) {
+            float radius = win.height * (0.15f + 0.035f * i) * shown * (1.f + 0.06f * pulse);
+            m_draw->drawDot(center, radius, ccc4f(0.1f, 0.6f, 1.f, 0.06f * shown * keep));
+        }
+
+        // shockwave rings
+        auto ring = [&](float start, float size, ccColor4F color) {
+            float p = prog(t, start, 0.8f);
+            if (p <= 0.f || p >= 1.f) return;
+            float radius = 20.f + size * easeOut(p);
+            color.a = (1.f - p) * keep;
+            for (int i = 0; i < 48; ++i) {
+                float a1 = i * 6.2831853f / 48.f, a2 = (i + 1) * 6.2831853f / 48.f;
+                m_draw->drawSegment(center + ccp(std::cos(a1), std::sin(a1)) * radius,
+                                    center + ccp(std::cos(a2), std::sin(a2)) * radius, 1.2f, color);
+            }
+        };
+        ring(LOGO, win.height * 0.5f, ccc4f(0.2f, 0.9f, 1.f, 1.f));
+        ring(LOGO + BEAT, win.height * 0.4f, ccc4f(1.f, 0.3f, 0.65f, 1.f));
+        ring(DROP, win.width * 0.6f, ccc4f(1.f, 0.9f, 0.3f, 1.f));
+
+        // particle burst on the drop
+        float burst = prog(t, DROP, 1.3f);
+        if (burst > 0.f && burst < 1.f) {
+            for (int i = 0; i < 36; ++i) {
+                float angle = i * 6.2831853f / 36.f;
+                float radius = easeOut(burst) * (90.f + 170.f * noise(i, 21.17f));
+                CCPoint pos = center + ccp(std::cos(angle), std::sin(angle)) * radius;
+                m_draw->drawDot(pos, 3.5f * (1.f - burst), i % 2 ? ccc4f(1.f, 0.9f, 0.3f, keep) : ccc4f(0.3f, 0.9f, 1.f, keep));
+            }
+        }
+
+        // underline growing under the title
+        float line = easeOut(prog(t, TITLE + 0.7f, 0.6f)) * 110.f;
+        if (line > 1.f) {
+            m_draw->drawSegment({center.x - line, win.height * 0.285f}, {center.x + line, win.height * 0.285f}, 1.f,
+                                ccc4f(0.2f, 0.9f, 1.f, keep));
+        }
+
+        if (m_logo) {
+            float p = prog(t, LOGO, 0.6f);
+            m_logo->setScale(m_logoScale * std::max(0.f, easeBack(p)) * (1.f + 0.07f * pulse + 0.6f * exit));
+            m_logo->setRotation(-180.f * (1.f - easeOut(p)));
+            m_logo->setOpacity(alpha8(p * 2.f * keep));
+        }
+
+        for (size_t i = 0; i < m_letters.size(); ++i) {
+            float p = prog(t, TITLE + 0.17f * i, 0.45f);
+            float wave = std::sin(t * 4.f + i * 0.7f) * 1.5f * p;
+            float y = win.height * 0.37f + (1.f - easeBack(p)) * 60.f + wave + 30.f * exit;
+            m_letters[i]->setPosition({m_letterX[i], y});
+            m_letters[i]->setOpacity(alpha8(p * 2.f * keep));
+        }
+
+        float author = easeOut(prog(t, DROP, 0.5f));
+        m_author->setPosition({center.x, win.height * 0.22f - 14.f * (1.f - author)});
+        m_author->setOpacity(alpha8(author * keep));
+        m_info->setOpacity(alpha8(prog(t, INFO, 0.5f) * keep));
+        m_skip->setOpacity(alpha8(0.45f * prog(t, 0.5f, 0.5f) * keep));
+        m_flash->setOpacity(alpha8(t < DROP ? 0.f : 0.65f * (1.f - prog(t, DROP, 0.45f)) * keep));
+    }
+
+    void finish() {
+        this->unscheduleUpdate();
+        this->setTouchEnabled(false);
+        moded::introActive() = false;
+        // the song loops as menu music until you play a level or come back to the menu
+        if (!moded::on("intro-keep-music")) GameManager::sharedState()->fadeInMenuMusic();
+        this->runAction(CCRemoveSelf::create());
+    }
+
+public:
+    static ModedIntro* create() {
+        auto ret = new ModedIntro();
+        if (ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
+class $modify(ModedMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        static bool played = false;  // once per game launch
+        if (!played) {
+            played = true;
+            if (moded::on("intro-cutscene")) {
+                if (auto intro = ModedIntro::create()) this->addChild(intro, 1000);
+            }
+        }
+        return true;
+    }
+};
 
 // ---------------------------------------------------------------------
 // Value picker: the "..." button next to a number (FPS, speed, opacity...) or a list (colors)
@@ -1799,6 +2073,17 @@ protected:
 
     void onAction(CCObject* sender) {
         int action = static_cast<CCNode*>(sender)->getTag();
+        if (action == moded::ActPlayIntro) {
+            auto scene = CCDirector::get()->getRunningScene();
+            auto menu = scene ? scene->getChildByType<MenuLayer>(0) : nullptr;
+            if (!menu) {
+                Notification::create("Open this from the main menu", NotificationIcon::Warning, 2.f)->show();
+                return;
+            }
+            this->onClose(nullptr);
+            if (auto intro = ModedIntro::create()) menu->addChild(intro, 1000);
+            return;
+        }
         std::string message;
         switch (action) {
             case moded::ActDisableHacks:
@@ -1897,18 +2182,19 @@ public:
 //   - visible again while the game is paused
 // It also applies the FPS Bypass setting every frame (cheap: it only acts when the value changes).
 // ---------------------------------------------------------------------
-class ModedButton : public CCNode {
+class ModedButton : public CCLayer {
 protected:
-    CCMenu* m_menu = nullptr;
     CCSprite* m_look = nullptr;
-    CCMenuItemSpriteExtra* m_item = nullptr;
     float m_appliedOpacity = -1.f;
     float m_appliedSize = -1.f;
+    bool m_shown = true;
+    bool m_pressed = false;
+    bool m_dragging = false;
+    CCPoint m_touchStart;
+    CCPoint m_grabOffset;
 
     bool init() override {
-        if (!CCNode::init()) return false;
-
-        auto win = CCDirector::get()->getWinSize();
+        if (!CCLayer::init()) return false;
 
         // the Moded logo; if the sprite is missing the old round ">_" button is used
         CCSprite* look = CCSprite::create(fmt::format("{}/moded-button.png", Mod::get()->getID()).c_str());
@@ -1917,23 +2203,82 @@ protected:
             label->setScale(0.6f);
             look = CircleButtonSprite::create(label, CircleBaseColor::Green, CircleBaseSize::Small);
         }
-
-        auto item = CCMenuItemSpriteExtra::create(look, this, menu_selector(ModedButton::onOpen));
-        item->setPosition({32.f, win.height * 0.6f});
         m_look = look;
-        m_item = item;
+        this->addChild(look);
 
-        m_menu = CCMenu::create();
-        m_menu->setPosition({0.f, 0.f});
-        m_menu->addChild(item);
-        this->addChild(m_menu);
+        // the saved position is a fraction of the screen, so it works on every screen size
+        auto win = CCDirector::get()->getWinSize();
+        double x = Mod::get()->getSavedValue<double>("button-x", 32.0 / win.width);
+        double y = Mod::get()->getSavedValue<double>("button-y", 0.6);
+        look->setPosition(this->clampToScreen({static_cast<float>(x) * win.width, static_cast<float>(y) * win.height}));
+
+        this->setTouchEnabled(true);
         return true;
+    }
+
+    // above normal menus, so the button can still be tapped and dragged when it sits on top of one
+    void registerWithTouchDispatcher() override {
+        CCDirector::get()->getTouchDispatcher()->addTargetedDelegate(this, -600, true);
+    }
+
+    CCPoint clampToScreen(CCPoint p) {
+        auto win = CCDirector::get()->getWinSize();
+        auto size = m_look->getScaledContentSize();
+        float hw = size.width / 2.f, hh = size.height / 2.f;
+        return {std::clamp(p.x, hw, std::max(hw, win.width - hw)), std::clamp(p.y, hh, std::max(hh, win.height - hh))};
+    }
+
+    void press(bool down) {
+        float size = m_appliedSize > 0.f ? m_appliedSize : 1.f;
+        m_look->stopAllActions();
+        m_look->runAction(CCEaseBackOut::create(CCScaleTo::create(0.25f, down ? size * 1.2f : size)));
+    }
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+        if (m_pressed || !m_shown || !this->isVisible()) return false;
+        auto point = this->convertToNodeSpace(touch->getLocation());
+        if (!m_look->boundingBox().containsPoint(point)) return false;
+        m_pressed = true;
+        m_dragging = false;
+        m_touchStart = point;
+        m_grabOffset = m_look->getPosition() - point;
+        this->press(true);
+        return true;
+    }
+
+    void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+        auto point = this->convertToNodeSpace(touch->getLocation());
+        // a few pixels of finger wobble still count as a tap
+        if (!m_dragging && ccpDistance(point, m_touchStart) > 6.f) m_dragging = true;
+        if (m_dragging) m_look->setPosition(this->clampToScreen(point + m_grabOffset));
+    }
+
+    void ccTouchEnded(CCTouch*, CCEvent*) override {
+        bool tapped = m_pressed && !m_dragging;
+        this->endTouch();
+        if (tapped) this->onOpen();
+    }
+
+    void ccTouchCancelled(CCTouch*, CCEvent*) override { this->endTouch(); }
+
+    void endTouch() {
+        if (m_dragging) {
+            auto win = CCDirector::get()->getWinSize();
+            Mod::get()->setSavedValue<double>("button-x", m_look->getPositionX() / win.width);
+            Mod::get()->setSavedValue<double>("button-y", m_look->getPositionY() / win.height);
+        }
+        m_pressed = false;
+        m_dragging = false;
+        this->press(false);
     }
 
     // the director removes the button from old scenes (which stops its scheduled update),
     // so the update is scheduled again every time it enters a scene
     void onEnter() override {
-        CCNode::onEnter();
+        CCLayer::onEnter();
+        m_pressed = false;
+        m_dragging = false;
+        if (m_appliedSize > 0.f) m_look->setScale(m_appliedSize);
         this->scheduleUpdate();
         this->refreshVisibility();
     }
@@ -1946,7 +2291,7 @@ protected:
 
     // Decorate tab: button opacity (%) and size, applied only when the value changes
     void applyLook() {
-        if (!m_look || !m_item) return;
+        if (!m_look) return;
         auto mod = Mod::get();
         float opacity = std::clamp(static_cast<float>(mod->getSettingValue<double>("button-opacity")), 20.f, 100.f);
         float size = std::clamp(static_cast<float>(mod->getSettingValue<double>("button-size")), 0.5f, 1.5f);
@@ -1961,13 +2306,12 @@ protected:
         }
         if (size != m_appliedSize) {
             m_appliedSize = size;
-            m_item->setScale(size);
+            m_look->setScale(size);
+            m_look->setPosition(this->clampToScreen(m_look->getPosition()));
         }
     }
 
     void refreshVisibility() {
-        if (!m_menu) return;
-
         bool show = true;
         if (PlayLayer::get() || LevelEditorLayer::get()) {
             // in a level: only while the pause menu is open
@@ -1976,15 +2320,13 @@ protected:
                              scene->getChildByType<EditorPauseLayer>(0) != nullptr);
         }
 
-        if (!moded::on("show-button")) show = false;
+        if (!moded::on("show-button") || moded::introActive()) show = false;
 
-        if (m_menu->isVisible() != show) {
-            m_menu->setVisible(show);
-            m_menu->setEnabled(show);
-        }
+        m_shown = show;
+        m_look->setVisible(show);
     }
 
-    void onOpen(CCObject*) {
+    void onOpen() {
         auto scene = CCDirector::get()->getRunningScene();
         if (!scene || scene->getChildByID("moded-panel"_spr)) return;
         if (auto popup = ModedPopup::create()) popup->show();
