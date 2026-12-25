@@ -4,7 +4,9 @@
 #include <Geode/Geode.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/Notification.hpp>
+#include <Geode/ui/TextInput.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/EndLevelLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/CCDirector.hpp>
@@ -50,7 +52,8 @@ namespace moded {
     // Anything that Safe Mode treats as a hack
     inline bool cheating() {
         return on("noclip") || on("hitboxes") || on("trajectory") || on("bot-replay") || speed() != 1.f
-            || on("jump-hack") || on("auto-click") || on("frame-step");
+            || on("jump-hack") || on("auto-click") || on("frame-step")
+            || on("hitbox-border") || on("accurate-hitbox");
     }
 
     // set once a hack was active during the current attempt, so turning it off right before the end does not help
@@ -89,6 +92,7 @@ namespace moded {
     inline constexpr char const* HACK_IDS[] = {
         "noclip", "noclip-autokill", "hitboxes", "hitbox-trail", "trajectory", "layout-mode",
         "bot-record", "bot-replay", "fps-bypass", "speedhack", "jump-hack", "auto-click", "frame-step",
+        "hitbox-border", "accurate-hitbox",
     };
 
     inline void disableHacks() {
@@ -502,6 +506,154 @@ namespace moded {
         return label;
     }
 
+    // BEGIN-GEOMETRY (plain C++ only, no Geode types)
+    // --- Accurate Hitbox: the shapes of spikes and saws ---
+    struct Pt { float x; float y; };
+    struct Tri { Pt p[3]; };  // always counter-clockwise (the outline drawing expects it)
+    struct Box { float minX; float minY; float maxX; float maxY; };
+
+    // normal, half, small, tiny, ice and outline spikes
+    inline bool isSpikeId(int id) {
+        switch (id) {
+            case 8: case 39: case 103: case 392: case 177: case 178: case 179:
+            case 216: case 217: case 218: case 458: return true;
+            default: return false;
+        }
+    }
+
+    // the visible triangle of a spike: w, h = sprite size, degrees = clockwise rotation (as in cocos)
+    inline Tri spikeTriangle(Pt center, float w, float h, float scaleX, float scaleY, bool flipY, float degrees) {
+        float halfW = std::abs(w * scaleX) / 2.f;
+        float halfH = h * scaleY / 2.f * (flipY ? -1.f : 1.f);
+        float rad = -degrees * 3.14159265f / 180.f;
+        float c = std::cos(rad);
+        float s = std::sin(rad);
+        Tri t{{{-halfW, -halfH}, {halfW, -halfH}, {0.f, halfH}}};
+        if (halfH < 0.f) std::swap(t.p[0], t.p[1]);
+        for (auto& p : t.p) p = {center.x + p.x * c - p.y * s, center.y + p.x * s + p.y * c};
+        return t;
+    }
+
+    // separating axis test; touching edges do not count
+    inline bool triangleHitsBox(Tri const& t, Box const& b) {
+        Pt const box[4] = {{b.minX, b.minY}, {b.maxX, b.minY}, {b.maxX, b.maxY}, {b.minX, b.maxY}};
+        Pt axes[5] = {{1.f, 0.f}, {0.f, 1.f}, {0.f, 0.f}, {0.f, 0.f}, {0.f, 0.f}};
+        for (int i = 0; i < 3; ++i) {
+            Pt a = t.p[i];
+            Pt n = t.p[(i + 1) % 3];
+            axes[2 + i] = {a.y - n.y, n.x - a.x};
+        }
+        for (auto const& axis : axes) {
+            float triMin = 1e30f, triMax = -1e30f, boxMin = 1e30f, boxMax = -1e30f;
+            for (auto const& p : t.p) {
+                float v = p.x * axis.x + p.y * axis.y;
+                triMin = std::min(triMin, v);
+                triMax = std::max(triMax, v);
+            }
+            for (auto const& p : box) {
+                float v = p.x * axis.x + p.y * axis.y;
+                boxMin = std::min(boxMin, v);
+                boxMax = std::max(boxMax, v);
+            }
+            if (triMax <= boxMin || boxMax <= triMin) return false;
+        }
+        return true;
+    }
+
+    inline bool circleHitsBox(Pt c, float radius, Box const& b) {
+        float dx = c.x - std::clamp(c.x, b.minX, b.maxX);
+        float dy = c.y - std::clamp(c.y, b.minY, b.maxY);
+        return dx * dx + dy * dy < radius * radius;
+    }
+
+    // a saw is drawn about as wide as its sprite; 0.45 (not 0.5) leaves out the transparent edge
+    inline float visualRadius(float w, float h, float scaleX, float scaleY) {
+        return 0.45f * std::min(std::abs(w * scaleX), std::abs(h * scaleY));
+    }
+    // END-GEOMETRY
+
+    // Only spikes and saws get a new shape; every other hazard keeps the game's own box.
+    // The game's box lies inside the new shape, so this can only add deaths, never remove one.
+    inline bool hasAccurateShape(GameObject* obj) {
+        if (obj->m_isGroupDisabled || obj->m_isNoTouch) return false;
+        return isSpikeId(obj->m_objectID) || obj->m_objectRadius > 0.f;
+    }
+
+    inline Tri spikeShape(GameObject* obj) {
+        auto const size = obj->getContentSize();
+        auto const pos = obj->getPosition();
+        return spikeTriangle({pos.x, pos.y}, size.width, size.height, obj->getScaleX(), obj->getScaleY(),
+                             obj->isFlipY(), obj->getRotationX());
+    }
+
+    inline float sawRadius(GameObject* obj) {
+        auto const size = obj->getContentSize();
+        float own = obj->m_objectRadius * std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY()));
+        return std::max(own, visualRadius(size.width, size.height, obj->getScaleX(), obj->getScaleY()));
+    }
+
+    inline bool accurateHit(GameObject* obj, Box const& box) {
+        if (isSpikeId(obj->m_objectID)) return triangleHitsBox(spikeShape(obj), box);
+        auto const pos = obj->getPosition();
+        return circleHitsBox({pos.x, pos.y}, sawRadius(obj), box);
+    }
+
+    inline std::vector<CCPoint> accurateOutline(GameObject* obj) {
+        std::vector<CCPoint> points;
+        if (isSpikeId(obj->m_objectID)) {
+            for (auto const& p : spikeShape(obj).p) points.push_back(ccp(p.x, p.y));
+        } else {
+            auto const pos = obj->getPosition();
+            float r = sawRadius(obj);
+            for (int i = 0; i < 24; ++i) {
+                float a = static_cast<float>(i) * 6.2831853f / 24.f;
+                points.push_back(ccp(pos.x + r * std::cos(a), pos.y + r * std::sin(a)));
+            }
+        }
+        return points;
+    }
+
+    // --- Custom Level Complete screen ---
+    // empty = keep what the game shows
+    inline std::string completeText(char const* id) {
+        return on("custom-complete") ? Mod::get()->getSettingValue<std::string>(id) : std::string();
+    }
+
+    inline bool isCompleteSprite(CCSprite* sprite) {
+        for (auto name : {"GJ_levelComplete_001.png", "GJ_practiceComplete_001.png"}) {
+            auto frame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name);
+            if (!frame || sprite->getTexture() != frame->getTexture()) continue;
+            auto const a = sprite->getTextureRect();
+            auto const b = frame->getRect();
+            if (a.origin.x == b.origin.x && a.origin.y == b.origin.y && a.size.width == b.size.width && a.size.height == b.size.height) return true;
+        }
+        return false;
+    }
+
+    // Puts our title where the "Level Complete!" picture is, and keeps a long message inside the screen.
+    // The picture stays as an empty holder, so its pop-in and fade animations also move our text.
+    inline void styleCompleteScreen(CCNode* parent, std::string const& title, std::string const& message, int depth) {
+        if (!parent || !parent->getChildren()) return;
+        for (auto child : CCArrayExt<CCNode*>(parent->getChildren())) {
+            auto sprite = typeinfo_cast<CCSprite*>(child);
+            if (sprite && !title.empty() && isCompleteSprite(sprite)) {
+                auto label = CCLabelBMFont::create(title.c_str(), "goldFont.fnt");
+                label->limitLabelWidth(sprite->getContentSize().width, 1.5f, 0.2f);
+                sprite->setTextureRect(CCRect(0.f, 0.f, 0.f, 0.f));
+                sprite->setCascadeOpacityEnabled(true);
+                sprite->addChild(label);
+                log::info("Moded: custom level complete title shown");
+                continue;
+            }
+            auto text = typeinfo_cast<CCLabelBMFont*>(child);
+            if (text && !message.empty() && message == text->getString()) {
+                text->limitLabelWidth(320.f, text->getScale(), 0.2f);
+                continue;
+            }
+            if (depth > 0) styleCompleteScreen(child, title, message, depth - 1);
+        }
+    }
+
     // --- Decorate: hiding parts of the screen ---
     // A node that Moded keeps hidden. It remembers how the node was, so it can be given back.
     struct HiddenNode {
@@ -526,7 +678,7 @@ namespace moded {
     // BEGIN-UI-DATA (plain C++ only, no Geode types)
     // --- panel pages: every tab is a list of pages, every page a header + a list of rows ---
     enum class RowKind { Toggle, Stepper, Presets, Cycle, Action };
-    enum Act { ActNone = 0, ActDisableHacks = 1, ActBotSave = 2, ActBotLoad = 3, ActBotClear = 4, ActPlayIntro = 5 };
+    enum Act { ActNone = 0, ActDisableHacks = 1, ActBotSave = 2, ActBotLoad = 3, ActBotClear = 4, ActPlayIntro = 5, ActEditComplete = 6 };
 
     inline constexpr char const* HB_COLOR_NAMES[8] = {
         "Yellow", "Red", "Blue", "Cyan", "Green", "Pink", "Orange", "White",
@@ -562,6 +714,13 @@ namespace moded {
         r.id = id;
         r.text = text;
         r.red = red;
+        return r;
+    }
+
+    // a switch with an "Edit" button next to it
+    inline Row mkToggleEdit(char const* id, char const* text, int action) {
+        Row r = mkToggle(id, text);
+        r.action = action;
         return r;
     }
 
@@ -650,6 +809,13 @@ namespace moded {
                             mkToggle("hitboxes", "Show Hitboxes", true),
                             mkToggle("hitbox-trail", "Hitbox Trail", true),
                             mkAction(ActDisableHacks, "Disable All Hacks", true),
+                        },
+                    },
+                    {
+                        "Hitbox hacks - may get you banned",
+                        {
+                            mkToggle("hitbox-border", "Hitbox Border", true),
+                            mkToggle("accurate-hitbox", "Accurate Hitbox", true),
                         },
                     },
                     {
@@ -844,6 +1010,7 @@ namespace moded {
                     {
                         "Level messages",
                         {
+                            mkToggleEdit("custom-complete", "Custom Level Complete", ActEditComplete),
                             mkToggle("death-popup", "Death Percent Popup"),
                             mkToggle("session-summary", "Session Summary On Quit"),
                             mkToggle("attempt-milestones", "Attempt Milestones"),
@@ -980,6 +1147,12 @@ namespace moded {
 
     inline std::vector<ChangeEntry> const& changelog() {
         static std::vector<ChangeEntry> const data = {
+            {"v2.6.0", {
+                "Hacks: Hitbox Border (turns on Show Hitboxes)",
+                "Hacks: Accurate Hitbox for spikes and saws",
+                "Safe: Custom Level Complete screen",
+                "Edit the title and the white message",
+            }},
             {"v2.5.1", {
                 "The intro plays when you first open this panel",
                 "It no longer plays on the game's main menu",
@@ -1538,6 +1711,81 @@ public:
 };
 
 // ---------------------------------------------------------------------
+// Custom Level Complete: edit the title and the white message
+// ---------------------------------------------------------------------
+class ModedCompleteEditor : public Popup {
+protected:
+    TextInput* m_title = nullptr;
+    TextInput* m_message = nullptr;
+    std::function<void()> m_done;
+
+    TextInput* addInput(char const* caption, char const* hint, char const* setting, int maxChars, float y) {
+        auto label = CCLabelBMFont::create(caption, "bigFont.fnt");
+        label->setScale(0.4f);
+        m_mainLayer->addChildAtPosition(label, Anchor::Center, ccp(0.f, y + 24.f));
+
+        auto input = TextInput::create(270.f, hint, "bigFont.fnt");
+        input->setCommonFilter(CommonFilter::Any);
+        input->setMaxCharCount(maxChars);
+        input->setString(Mod::get()->getSettingValue<std::string>(setting), false);
+        m_mainLayer->addChildAtPosition(input, Anchor::Center, ccp(0.f, y));
+        return input;
+    }
+
+    void addButton(char const* text, SEL_MenuHandler callback, float x) {
+        auto sprite = ButtonSprite::create(text);
+        sprite->setScale(0.7f);
+        auto button = CCMenuItemSpriteExtra::create(sprite, this, callback);
+        m_buttonMenu->addChildAtPosition(button, Anchor::Center, ccp(x, -68.f));
+    }
+
+    bool init(std::function<void()> done) {
+        if (!Popup::init(320.f, 230.f)) return false;
+        m_done = std::move(done);
+        this->setTitle("Level Complete Screen");
+
+        m_title = this->addInput("Title (gold text)", "Level Complete!", "complete-title", 30, 38.f);
+        m_message = this->addInput("Message (white text)", "Empty = game's message", "complete-message", 40, -26.f);
+
+        this->addButton("Save", menu_selector(ModedCompleteEditor::onSave), -55.f);
+        this->addButton("Default", menu_selector(ModedCompleteEditor::onDefault), 55.f);
+
+        auto note = CCLabelBMFont::create("The game's font has no accented letters", "chatFont.fnt");
+        note->setScale(0.6f);
+        m_mainLayer->addChildAtPosition(note, Anchor::Center, ccp(0.f, -96.f));
+        return true;
+    }
+
+    void onSave(CCObject*) {
+        std::string title = m_title->getString();
+        std::string message = m_message->getString();
+        Mod::get()->setSettingValue<std::string>("complete-title", title);
+        Mod::get()->setSettingValue<std::string>("complete-message", message);
+        Mod::get()->setSettingValue<bool>("custom-complete", true);
+        log::info("Moded: level complete texts saved (title '{}', message '{}')", title, message);
+        Notification::create("Saved", NotificationIcon::Success, 1.5f)->show();
+        if (m_done) m_done();
+        this->onClose(nullptr);
+    }
+
+    void onDefault(CCObject*) {
+        m_title->setString("", false);
+        m_message->setString("", false);
+    }
+
+public:
+    static ModedCompleteEditor* create(std::function<void()> done) {
+        auto ret = new ModedCompleteEditor();
+        if (ret->init(std::move(done))) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
+// ---------------------------------------------------------------------
 // Moded panel: tabs on the left, content on the right
 //   Hacks (red) | Decorate | Safe | SpeedHack (red) | Labels | Info
 // Tabs with a lot of options have several pages (< and > at the bottom corners).
@@ -1700,12 +1948,12 @@ protected:
         return 58.f - row * 24.f;
     }
 
-    void addToggle(char const* id, char const* text, float y, bool red = false) {
+    CCLabelBMFont* addToggle(char const* id, char const* text, float y, bool red = false) {
         auto toggler = CCMenuItemToggler::createWithStandardSprites(this, menu_selector(ModedPopup::onToggle), 0.62f);
         toggler->setID(id);
         toggler->toggle(moded::on(id));
         this->place(toggler, m_buttonMenu, ccp(-75.f, y));
-        this->addLabel(text, ccp(-52.f, y), 0.45f, true, red ? pink() : white());
+        return this->addLabel(text, ccp(-52.f, y), 0.45f, true, red ? pink() : white());
     }
 
     void addHeader(char const* text, bool red) {
@@ -1746,7 +1994,13 @@ protected:
 
         switch (row.kind) {
             case moded::RowKind::Toggle:
-                this->addToggle(row.id, row.text, y, row.red);
+                if (row.action == moded::ActNone) {
+                    this->addToggle(row.id, row.text, y, row.red);
+                } else {
+                    // keep the name clear of the Edit button
+                    this->addToggle(row.id, row.text, y, row.red)->limitLabelWidth(188.f, 0.45f, 0.1f);
+                    this->addPill("Edit", CCSize(44.f, 22.f), edge, navy, row.action, menu_selector(ModedPopup::onAction), ccp(165.f, y));
+                }
                 break;
 
             case moded::RowKind::Stepper: {
@@ -1988,6 +2242,15 @@ protected:
         }
 
         Mod::get()->setSettingValue<bool>(id, value);
+        log::info("Moded: {} {}", id, value ? "on" : "off");
+
+        // Hitbox Border needs the hitboxes on screen
+        if (value && id == "hitbox-border" && !moded::on("hitboxes")) {
+            Mod::get()->setSettingValue<bool>("hitboxes", true);
+            Notification::create("Show Hitboxes turned on", NotificationIcon::Success, 2.f)->show();
+        } else if (!value && id == "hitboxes") {
+            Mod::get()->setSettingValue<bool>("hitbox-border", false);
+        }
 
         // the bot either records or replays, never both
         if (value && id == "bot-record") {
@@ -2074,6 +2337,11 @@ protected:
             this->onClose(nullptr);
             auto intro = ModedIntro::create([] { if (auto popup = ModedPopup::create()) popup->show(); });
             if (intro) scene->addChild(intro, 20000);
+            return;
+        }
+        if (action == moded::ActEditComplete) {
+            Ref<ModedPopup> self = this;
+            if (auto editor = ModedCompleteEditor::create([self]() { self->rebuildNextFrame(); })) editor->show();
             return;
         }
         std::string message;
@@ -2997,6 +3265,7 @@ class $modify(ModedPlayLayer, PlayLayer) {
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
         this->updateModedStats(dt);
+        this->updateModedAccurate();  // before Noclip, so its hits are counted this frame
         this->updateModedNoclip();
         this->updateModedFlash();
         this->updateModedHitboxes();
@@ -3098,12 +3367,47 @@ class $modify(ModedPlayLayer, PlayLayer) {
         f->flashAlpha -= 0.04f;
     }
 
+    // --- Accurate Hitbox: the rest of a spike / saw picture kills too ---
+    // shortcut: checked once per rendered frame, not per physics step; move to the collision hook if grazes get missed
+    void updateModedAccurate() {
+        if (!moded::on("accurate-hitbox") || m_hasCompletedLevel || !m_objects) return;
+        for (auto player : {m_player1, m_player2}) {
+            if (!player || player->m_isDead) continue;
+            if (player == m_player2 && !m_gameState.m_isDualMode) continue;
+            auto r = player->getObjectRect();
+            moded::Box box{r.getMinX(), r.getMinY(), r.getMaxX(), r.getMaxY()};
+            for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+                if (!obj || obj->m_objectType != GameObjectType::Hazard) continue;
+                // cheap distance test first: most objects are nowhere near the player
+                float reach = 60.f * std::max(std::abs(obj->getScaleX()), std::abs(obj->getScaleY())) + 30.f;
+                if (std::abs(obj->getPositionX() - player->getPositionX()) > reach) continue;
+                if (!moded::hasAccurateShape(obj) || !moded::accurateHit(obj, box)) continue;
+                static bool logged = false;
+                if (!logged) {
+                    logged = true;
+                    log::info("Moded: Accurate Hitbox hit object {}", obj->m_objectID);
+                }
+                this->destroyPlayer(player, obj);
+                break;
+            }
+        }
+    }
+
+    // Custom Level Complete: the "Level Complete!" that pops up before the end screen
+    void showCompleteText() {
+        PlayLayer::showCompleteText();
+        auto title = moded::completeText("complete-title");
+        moded::styleCompleteScreen(this, title, "", 0);
+        moded::styleCompleteScreen(m_uiLayer, title, "", 0);
+    }
+
     // --- Show Hitboxes / Hitbox Trail: drawn by Moded itself (not by the game's debug draw) ---
     void updateModedHitboxes() {
         auto f = m_fields.self();
         bool dead = m_player1 && m_player1->m_isDead;
         bool clean = moded::botReplaying() && moded::on("bot-clean");
-        bool boxes = !clean && (moded::on("hitboxes") || (moded::on("hitboxes-on-death") && dead));
+        bool border = moded::on("hitbox-border");
+        bool boxes = !clean && (moded::on("hitboxes") || border || (moded::on("hitboxes-on-death") && dead));
         bool trail = !clean && moded::on("hitbox-trail");
 
         if (!boxes && !trail) {
@@ -3130,6 +3434,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
         auto mod = Mod::get();
         float widthMul = std::clamp(static_cast<float>(mod->getSettingValue<double>("hitbox-width")), 0.5f, 3.f);
         bool fill = moded::on("hitbox-fill");
+        if (border) {  // Hitbox Border: thick outlines, nothing inside
+            widthMul = std::min(widthMul * 2.2f, 4.f);
+            fill = false;
+        }
         size_t trailMax = static_cast<size_t>(std::clamp<int64_t>(mod->getSettingValue<int64_t>("hitbox-trail-length"), 10, 120));
         ccColor4F playerColor = moded::hitboxColor(static_cast<int>(mod->getSettingValue<int64_t>("hitbox-player-color")));
         ccColor4F hazardColor = moded::hitboxColor(static_cast<int>(mod->getSettingValue<int64_t>("hitbox-hazard-color")));
@@ -3211,6 +3519,8 @@ class $modify(ModedPlayLayer, PlayLayer) {
         // objects near the player: hazards and solid blocks
         std::vector<CCRect> hazardRects;
         std::vector<CCRect> solidRects;
+        std::vector<GameObject*> shaped;  // Accurate Hitbox: drawn with their real shape
+        bool accurate = moded::on("accurate-hitbox");
         float px = m_player1 ? m_player1->getPositionX() : 0.f;
         float range = CCDirector::get()->getWinSize().width * 1.2f;
         if (m_objects) {
@@ -3218,7 +3528,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
                 if (!obj || std::abs(obj->getPositionX() - px) > range) continue;
 
                 auto type = obj->m_objectType;
-                if (type == GameObjectType::Hazard) hazardRects.push_back(obj->getObjectRect());
+                if (type == GameObjectType::Hazard) {
+                    if (accurate && moded::hasAccurateShape(obj)) shaped.push_back(obj);
+                    else hazardRects.push_back(obj->getObjectRect());
+                }
                 else if (type == GameObjectType::Solid) solidRects.push_back(obj->getObjectRect());
             }
         }
@@ -3226,6 +3539,13 @@ class $modify(ModedPlayLayer, PlayLayer) {
         // 1) every inside first, so no outline is ever covered by a neighbour
         for (auto const& r : solidRects) fillRect(r, solidColor, fillOpacity * 0.75f);
         for (auto const& r : hazardRects) fillRect(r, hazardColor, fillOpacity);
+        ccColor4F none = ccc4f(0.f, 0.f, 0.f, 0.f);
+        for (auto obj : shaped) {
+            if (!fill) break;
+            auto points = moded::accurateOutline(obj);
+            node->drawPolygon(points.data(), static_cast<unsigned int>(points.size()),
+                              ccc4f(hazardColor.r, hazardColor.g, hazardColor.b, fillOpacity), 0.f, none);
+        }
 
         // 2) then the outlines, with a dark edge underneath
         for (auto const& r : solidRects) {
@@ -3235,6 +3555,12 @@ class $modify(ModedPlayLayer, PlayLayer) {
         for (auto const& r : hazardRects) {
             lineRect(r, shadow, 2.6f);
             lineRect(r, hazardColor, 1.2f);
+        }
+        for (auto obj : shaped) {
+            auto points = moded::accurateOutline(obj);
+            auto count = static_cast<unsigned int>(points.size());
+            node->drawPolygon(points.data(), count, none, 2.6f * widthMul, shadow);
+            node->drawPolygon(points.data(), count, none, 1.2f * widthMul, hazardColor);
         }
 
         // 3) the players on top, and the zone where a player touches a hazard (red) or a block (orange),
@@ -3248,6 +3574,10 @@ class $modify(ModedPlayLayer, PlayLayer) {
             lineRect(r, playerColor, 1.8f);
 
             if (!collisionZones) continue;
+            moded::Box box{r.getMinX(), r.getMinY(), r.getMaxX(), r.getMaxY()};
+            for (auto obj : shaped) {
+                if (moded::accurateHit(obj, box)) solidZone(r, ccc4f(1.f, 0.1f, 0.1f, 0.9f));
+            }
             CCRect zone;
             for (auto const& h : hazardRects) {
                 if (overlap(r, h, zone)) solidZone(zone, ccc4f(1.f, 0.1f, 0.1f, 0.9f));
@@ -3920,6 +4250,23 @@ class $modify(ModedGameManager, GameManager) {
 
     bool isColorUnlocked(int id, UnlockType type) {
         return moded::on("unlock-all") || GameManager::isColorUnlocked(id, type);
+    }
+};
+
+// ---------------------------------------------------------------------
+// Custom Level Complete: title and white message of the end screen (visual only)
+// ---------------------------------------------------------------------
+class $modify(ModedEndLevelLayer, EndLevelLayer) {
+    char const* getEndText() {
+        static std::string custom;  // the returned pointer must stay valid
+        custom = moded::completeText("complete-message");
+        return custom.empty() ? EndLevelLayer::getEndText() : custom.c_str();
+    }
+
+    void customSetup() {
+        EndLevelLayer::customSetup();
+        moded::styleCompleteScreen(this, moded::completeText("complete-title"),
+                                   moded::completeText("complete-message"), 3);
     }
 };
 

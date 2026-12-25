@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v2.5.1",
+	"version": "v2.6.0",
 	"id": "hoangphuccgd.moded",
 	"name": "Moded",
 	"developer": "HoangPhuccGD",
-	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, 0% Practice Complete, Auto Checkpoints, screen effects, level messages, rainbow and hide options, Noclip options, clear hitboxes with collision zones and more.",
+	"description": "QoL and mega-hack toolkit with a neon panel: Hacks, Decorate, Safe, SpeedHack, Bot, Labels and Info. Showcase bot, Show Trajectory, Layout Mode, Shadow Mode, Instant Restart, 0% Practice Complete, Auto Checkpoints, screen effects, level messages, rainbow and hide options, Noclip options, clear hitboxes with collision zones, Hitbox Border, Accurate Hitbox, Custom Level Complete screen and more.",
 	"repository": "https://github.com/Hoangphucc-GD/Moded",
 	"links": {
 		"community": "https://discord.gg/xppM27hKrt"
@@ -83,6 +83,36 @@
 			"default": false,
 			"name": "Hitbox Trail (hack)",
 			"description": "Draw a fading cyan trail of the player's hitbox."
+		},
+		"hitbox-border": {
+			"type": "bool",
+			"default": false,
+			"name": "Hitbox Border (hack)",
+			"description": "Thick hitbox outlines without fill. Turning it on in the Moded panel also turns on Show Hitboxes."
+		},
+		"accurate-hitbox": {
+			"type": "bool",
+			"default": false,
+			"name": "Accurate Hitbox (hack)",
+			"description": "Spikes use a triangle and saws a full circle that match their pictures. Changes gameplay (harder)."
+		},
+		"custom-complete": {
+			"type": "bool",
+			"default": false,
+			"name": "Custom Level Complete",
+			"description": "Use your own texts when you beat a level. Visual only."
+		},
+		"complete-title": {
+			"type": "string",
+			"default": "",
+			"name": "Level Complete Title",
+			"description": "Replaces the Level Complete! picture. Empty keeps the game's picture. No accented letters."
+		},
+		"complete-message": {
+			"type": "string",
+			"default": "",
+			"name": "Level Complete Message",
+			"description": "The white message on the end screen. Empty keeps the game's message. No accented letters."
 		},
 		"confirm-restart": {
 			"type": "bool",

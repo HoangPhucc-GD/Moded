@@ -1,5 +1,13 @@
 # Moded Changelog
 
+## v2.6.0
+
+- **Hacks: Hitbox Border** - thick hitbox outlines without fill; turning it on also turns on Show Hitboxes
+- **Hacks: Accurate Hitbox** - spikes use a triangle and saws a full circle matching their pictures. This changes gameplay (levels get harder), so Safe Mode does not save progress while it is on
+- **Safe: Custom Level Complete** - set your own title (instead of "Level Complete!") and your own white message; tap *Edit* next to the switch. Visual only
+- The game's fonts have no accented letters, so write the texts without accents
+- Logs: switches flipped in the panel, saved texts and the custom title are written to the Geode log
+
 ## v2.5.1
 
 - The intro cutscene now plays only when the Moded panel is opened (first time after launch, outside levels), not on the main menu
