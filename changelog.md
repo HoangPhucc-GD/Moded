@@ -1,12 +1,12 @@
 # Moded Changelog
 
-## v2.6.0
+## v2.5.3
 
-- **Hacks: Hitbox Border** - thick hitbox outlines without fill; turning it on also turns on Show Hitboxes
-- **Hacks: Accurate Hitbox** - spikes use a triangle and saws a full circle matching their pictures. This changes gameplay (levels get harder), so Safe Mode does not save progress while it is on
-- **Safe: Custom Level Complete** - set your own title (instead of "Level Complete!") and your own white message; tap *Edit* next to the switch. Visual only
-- The game's fonts have no accented letters, so write the texts without accents
-- Logs: switches flipped in the panel, saved texts and the custom title are written to the Geode log
+- **Hit Border**: hazard, block and orb / portal hitboxes are now enlarged by the player's size and the player is only a thread. Edges turn white on near misses and on death
+
+## v2.5.2
+
+- **Hit Border** (Hacks tab, Hitbox options): merged outlines for hazards, blocks and orbs / portals; the player is a thin line with press and release dots. Safe Mode counts it as a hack
 
 ## v2.5.1
 
